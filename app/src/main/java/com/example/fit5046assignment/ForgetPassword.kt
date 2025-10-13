@@ -42,7 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun ForgetPassword(modifier: Modifier = Modifier) {
+fun ForgetPassword(
+    modifier: Modifier = Modifier,
+    onSendCode: () -> Unit,
+    onGoToLogin: () -> Unit
+) {
 
     var email by remember { mutableStateOf("") }
 
@@ -88,7 +92,7 @@ fun ForgetPassword(modifier: Modifier = Modifier) {
 //                ),
 
             ElevatedButton(
-                onClick = {}, modifier = Modifier.fillMaxWidth().padding(20.dp),
+                onClick = onSendCode, modifier = Modifier.fillMaxWidth().padding(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF70DB93),
                 )
@@ -114,7 +118,7 @@ fun ForgetPassword(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
                 Text(
-                    modifier = Modifier.clickable(onClick = {}),
+                    modifier = Modifier.clickable(onClick = onGoToLogin),
                     text = "Sign in",
                     fontWeight = FontWeight.Medium
                 )

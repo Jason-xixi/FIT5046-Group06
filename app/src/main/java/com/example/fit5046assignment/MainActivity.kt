@@ -33,13 +33,55 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Fit5046assignmentTheme {
-//                Login()
-//                Register()
-//                ForgetPassword()
-                BottomNavigationBar(trees = getSampleTrees())
+                val navController = rememberNavController()
+                NavHost(navController = navController, startDestination = "login") {
+                    composable("login") {
+                        Login(
+                            onLogin = { navController.navigate("main") { popUpTo("login") { inclusive = true } } },
+                            onGoToRegister = { navController.navigate("register") },
+                            onGoToForgetPassword = { navController.navigate("forget_password") }
+                        )
+                    }
+                    composable("register") {
+                        Register(
+                            onRegister = {
+                                navController.navigate("login") {
+                                    popUpTo("login") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onGoToLogin = {
+                                navController.navigate("login") {
+                                    popUpTo("login") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable("forget_password") {
+                        ForgetPassword(
+                            onSendCode = {
+                                navController.navigate("login") {
+                                    popUpTo("login") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onGoToLogin = {
+                                navController.navigate("login") {
+                                    popUpTo("login") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable("main") {
+                        MainScreen(trees = getSampleTrees())
+                    }
                 }
             }
         }
+    }
+
     // sample data
     private fun getSampleTrees(): List<Tree> {
         return listOf(
@@ -52,9 +94,8 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BottomNavigationBar(trees: List<Tree>) {
-    val navController =
-        rememberNavController()
+fun MainScreen(trees: List<Tree>) {
+    val navController = rememberNavController()
 
     Scaffold(
         topBar = {
@@ -83,7 +124,7 @@ fun BottomNavigationBar(trees: List<Tree>) {
                         icon = {
                             Icon(
                                 destination.icon, contentDescription =
-                                    destination.label
+                                destination.label
                             )
                         },
                         label = { Text(destination.label) },

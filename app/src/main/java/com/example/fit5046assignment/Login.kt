@@ -44,7 +44,12 @@ import androidx.compose.ui.unit.sp
 
 
 @Composable
-fun Login(modifier: Modifier = Modifier) {
+fun Login(
+    modifier: Modifier = Modifier,
+    onLogin: () -> Unit,
+    onGoToRegister: () -> Unit,
+    onGoToForgetPassword: () -> Unit
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisibility by remember { mutableStateOf(false) }
@@ -131,11 +136,11 @@ fun Login(modifier: Modifier = Modifier) {
                 )
 
                 Text(text = "Forget password?",fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(onClick = {}))
+                    modifier = Modifier.clickable(onClick = onGoToForgetPassword))
             }
 
             ElevatedButton(
-                onClick = {}, modifier = Modifier.fillMaxWidth().padding(20.dp),
+                onClick = onLogin, modifier = Modifier.fillMaxWidth().padding(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF70DB93),
                 )
@@ -192,7 +197,7 @@ fun Login(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
                 Text(
-                    modifier = Modifier.clickable(onClick = {}),
+                    modifier = Modifier.clickable(onClick = onGoToRegister),
                     text = "Sign up",
                     fontWeight = FontWeight.Medium
                 )
