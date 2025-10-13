@@ -99,6 +99,9 @@ fun Register(
                                     name = name,
                                     email = email,
                                     password = password, // In a real app, hash the password!
+                                    nickname = nickname.takeIf { it.isNotBlank() },
+                                    gender = gender.takeIf { it != "Select gender" },
+                                    age = age.toIntOrNull(),
                                     height = height.toDoubleOrNull(),
                                     weight = weight.toDoubleOrNull()
                                 )

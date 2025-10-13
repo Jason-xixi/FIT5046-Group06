@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package com.example.a2_profilepreference
+package com.example.fit5046assignment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +27,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
 @Composable
-fun ProfilePreferencesScreen() {
+fun ProfilePreferencesScreen(
+    onSignOut: () -> Unit
+) {
     var goalType by remember { mutableStateOf("steps") }
     var region by remember { mutableStateOf("north-america") }
     var reminderTime by remember { mutableStateOf("09:00") }
@@ -102,7 +104,7 @@ fun ProfilePreferencesScreen() {
                                             }
                                         )
                                     }
-                                }
+                                 }
                             }
                         }
                     )
@@ -206,7 +208,8 @@ fun ProfilePreferencesScreen() {
                     icon = Icons.Default.Favorite,
                     iconColor = Color(0xFFDC2626),
                     iconBackground = Color(0xFFFEE2E2),
-                    title = "Wish List"
+                    title = "Wish List",
+                    onClick = {}
                 )
             }
 
@@ -217,13 +220,15 @@ fun ProfilePreferencesScreen() {
                         icon = Icons.Default.Notifications,
                         iconColor = Color(0xFF4F46E5),
                         iconBackground = Color(0xFFE0E7FF),
-                        title = "Notifications"
+                        title = "Notifications",
+                        onClick = {}
                     )
                     MenuItemCard(
                         icon = Icons.Default.Logout,
                         iconColor = Color(0xFFDC2626),
                         iconBackground = Color(0xFFFEE2E2),
-                        title = "Sign out"
+                        title = "Sign out",
+                        onClick = onSignOut
                     )
                 }
             }
@@ -409,7 +414,8 @@ fun MenuItemCard(
     icon: ImageVector,
     iconColor: Color,
     iconBackground: Color,
-    title: String
+    title: String,
+    onClick: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -419,7 +425,7 @@ fun MenuItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { /* TODO: navigate to $title screen */ }
+                .clickable(onClick = onClick)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,4 +449,3 @@ fun MenuItemCard(
         }
     }
 }
-

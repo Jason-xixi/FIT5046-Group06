@@ -1,6 +1,7 @@
 package com.example.fit5046assignment
 
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -41,12 +44,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fit5046assignment.data.AppDatabase
+import com.example.fit5046assignment.data.User
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 
 @Composable
 fun Login(
     modifier: Modifier = Modifier,
-    onLogin: () -> Unit,
+    onLogin: (User) -> Unit,
     onGoToRegister: () -> Unit,
     onGoToForgetPassword: () -> Unit
 ) {
@@ -58,6 +66,10 @@ fun Login(
         Icons.Default.Visibility
     else
         Icons.Default.VisibilityOff
+
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val db = remember { AppDatabase.getDatabase(context) }
 
     Box(Modifier.fillMaxSize().padding(top = 80.dp))
     {
@@ -140,7 +152,26 @@ fun Login(
             }
 
             ElevatedButton(
-                onClick = onLogin, modifier = Modifier.fillMaxWidth().padding(20.dp),
+                onClick = {
+                    if (email.isBlank() || password.isBlank()) {
+                        Toast.makeText(context, "Email and password cannot be empty.", Toast.LENGTH_SHORT).show()
+                        return@ElevatedButton
+                    }
+                    scope.launch {
+                        val user = db.userDao().getUserByEmail(email)
+                        withContext(Dispatchers.Main) {
+                            if (user == null) {
+                                Toast.makeText(context, "Invalid email or password.", Toast.LENGTH_SHORT).show()
+                            } else if (user.password != password) {
+                                Toast.makeText(context, "Invalid email or password.", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Login successful!", Toast.LENGTH_SHORT).show()
+                                onLogin(user)
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF70DB93),
                 )

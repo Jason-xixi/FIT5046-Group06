@@ -9,9 +9,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class Destination(
     val route: String,
-    val label: String,
-    val icon: ImageVector
-) {
+    val label: String? = null,      // Make nullable and provide a default value
+    val icon: ImageVector? = null  // Make nullable and provide a default value
+){
+
+    LOGIN("login"),
+    REGISTER("register"),
+    FORGET_PASSWORD("forget_password"),
+    MAIN("main"),
+
     DASHBOARD("dashboard", "Dashboard", Icons.Default.Home),
     PLANHISTORY("planhistory", "PlanHistory", Icons.Default.History),
     TREE("tree", "TreeStore", Icons.Default.Storefront),
