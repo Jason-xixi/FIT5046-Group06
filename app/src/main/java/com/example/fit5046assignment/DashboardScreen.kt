@@ -2,6 +2,8 @@ package com.example.fit5046assignment
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
@@ -35,12 +37,15 @@ fun DashboardScreen() {
     val ecoDeltaToday = 28
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 // avoid being covered by gesture bar / bottom nav area
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = 72.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Center title like "Tree Store"
