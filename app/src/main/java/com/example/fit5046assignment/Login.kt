@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fit5046assignment.data.AppDatabase
 import com.example.fit5046assignment.data.User
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,6 +72,7 @@ fun Login(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val db = remember { AppDatabase.getDatabase(context) }
+    val auth = remember { FirebaseAuth.getInstance() }
 
     Box(Modifier.fillMaxSize().padding(top = 80.dp))
     {
@@ -157,19 +160,28 @@ fun Login(
                         Toast.makeText(context, "Email and password cannot be empty.", Toast.LENGTH_SHORT).show()
                         return@ElevatedButton
                     }
-                    scope.launch {
-                        val user = db.userDao().getUserByEmail(email)
-                        withContext(Dispatchers.Main) {
-                            if (user == null) {
-                                Toast.makeText(context, "Invalid email or password.", Toast.LENGTH_SHORT).show()
-                            } else if (user.password != password) {
-                                Toast.makeText(context, "Invalid email or password.", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Login successful!", Toast.LENGTH_SHORT).show()
-                                onLogin(user)
+                    auth.signInWithEmailAndPassword(email.trim(), password)
+                        .addOnSuccessListener { result ->
+                            val firebaseUser = result.user
+                            if (firebaseUser == null) {
+                                Toast.makeText(context, "Login failed.", Toast.LENGTH_SHORT).show()
+                                return@addOnSuccessListener
+                            }
+                            scope.launch {
+                                val profile = withContext(Dispatchers.IO) {
+                                    db.userDao().getByUid(firebaseUser.uid)
+                                }
+                                if (profile != null) {
+                                    Toast.makeText(context, "Login successful!", Toast.LENGTH_SHORT).show()
+                                    onLogin(profile)
+                                } else {
+                                    Toast.makeText(context, "Profile not found, please register again.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
-                    }
+                        .addOnFailureListener { e ->
+                            Toast.makeText(context, e.localizedMessage ?: "Invalid email or password.", Toast.LENGTH_SHORT).show()
+                        }
                 },
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -233,6 +245,15 @@ fun Login(
                     fontWeight = FontWeight.Medium
                 )
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        auth.currentUser?.uid?.let { uid ->
+            val profile = withContext(Dispatchers.IO) {
+                db.userDao().getByUid(uid)
+            }
+            profile?.let { onLogin(it) }
         }
     }
 }

@@ -13,14 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,12 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun ForgetPassword(
@@ -49,6 +44,8 @@ fun ForgetPassword(
 ) {
 
     var email by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val auth = remember { FirebaseAuth.getInstance() }
 
     Box(Modifier.fillMaxSize().padding(top = 80.dp))
     {
@@ -92,7 +89,20 @@ fun ForgetPassword(
 //                ),
 
             ElevatedButton(
-                onClick = onSendCode, modifier = Modifier.fillMaxWidth().padding(20.dp),
+                onClick = {
+                    if (email.isBlank()) {
+                        Toast.makeText(context, "Email cannot be empty.", Toast.LENGTH_SHORT).show()
+                        return@ElevatedButton
+                    }
+                    auth.sendPasswordResetEmail(email.trim())
+                        .addOnSuccessListener {
+                            Toast.makeText(context, "Reset email sent.", Toast.LENGTH_SHORT).show()
+                            onSendCode()
+                        }
+                        .addOnFailureListener { e ->
+                            Toast.makeText(context, e.localizedMessage ?: "Failed to send email.", Toast.LENGTH_SHORT).show()
+                        }
+                }, modifier = Modifier.fillMaxWidth().padding(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF70DB93),
                 )
