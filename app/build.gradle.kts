@@ -1,15 +1,18 @@
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.devtools.ksp")
+    id("com.google.gms.google-services")
 }
 
 android {
-    namespace = "au.monash.health2earth"
+    namespace = "com.example.fit5046assignment"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "au.monash.health2earth"
+        applicationId = "com.example.fit5046assignment"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -40,29 +43,31 @@ android {
 }
 
 dependencies {
-
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
+    // ---------- Jetpack & Compose ----------
+    implementation(libs.androidx.core.ktx.v1131)
+    implementation(libs.androidx.lifecycle.runtime.ktx.v284)
+    implementation(libs.androidx.activity.compose.v192)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx.v284)
+    implementation(libs.androidx.lifecycle.livedata.ktx.v284)
+    implementation(platform(libs.androidx.compose.bom.v20240600))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.material3)
+    implementation(libs.material3)
+    implementation(libs.androidx.compose.material.material.icons.extended)
+    implementation(libs.androidx.foundation)
+    implementation(libs.androidx.navigation.compose.v280)
+    implementation(libs.coil.compose.v260)
+    implementation(libs.androidx.room.runtime.v261)
+    implementation(libs.androidx.room.ktx.v261)
+    implementation(libs.androidx.compose.material3.material3)
+    ksp(libs.androidx.room.compiler.v261)
+    implementation(platform(libs.firebase.bom.v3340))
+    implementation(libs.com.google.firebase.firebase.auth.ktx2)
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.junit.v121)
+    androidTestImplementation(libs.androidx.espresso.core.v361)
+    androidTestImplementation(platform(libs.androidx.compose.bom.v20240600))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
-
-    implementation(platform("androidx.compose:compose-bom:2024.10.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.navigation:navigation-compose:2.9.3")
-
 }

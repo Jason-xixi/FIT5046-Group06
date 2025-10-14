@@ -1,0 +1,217 @@
+package com.example.fit5046assignment
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.*
+
+private data class DayPlan(
+    val dateMillis: Long,
+    var stepsGoal: Int,
+    val stepsActual: Int
+)
+
+@Composable
+fun PlanHistoryScreen() {
+    // Week anchors
+    val currentMonday = remember { mondayOfWeek(System.currentTimeMillis()) }
+    val minMonday = remember { shiftWeek(currentMonday, -1) } // last week
+    val maxMonday = remember { shiftWeek(currentMonday, +1) } // next week
+    val startOfToday = remember { startOfTodayMillis() }
+
+    var monday by remember { mutableStateOf(currentMonday) }
+    var days by remember(monday) { mutableStateOf(generateWeek(monday)) }
+
+    // Edit dialog
+    var editing by remember { mutableStateOf<DayPlan?>(null) }
+    var tmpGoal by remember { mutableStateOf("") }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+
+            // Big centered title
+            Text(
+                text = "Plan / History",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // Week header with limited navigation
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { monday = shiftWeek(monday, -1) },
+                    enabled = monday > minMonday
+                ) { Icon(Icons.Filled.ArrowBack, contentDescription = "Previous Week") }
+
+                Text(
+                    text = "${fmtRange(days.first().dateMillis)} — ${fmtRange(days.last().dateMillis)}",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                IconButton(
+                    onClick = { monday = shiftWeek(monday, +1) },
+                    enabled = monday < maxMonday
+                ) { Icon(Icons.Filled.ArrowForward, contentDescription = "Next Week") }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Card {
+                Text(
+                    text = "Set a daily steps goal. Status is based only on steps.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(days) { day ->
+                    val canEdit = day.dateMillis >= startOfToday
+                    DayRow(
+                        day = day,
+                        canEdit = canEdit,
+                        onEdit = {
+                            editing = day
+                            tmpGoal = day.stepsGoal.toString()
+                        }
+                    )
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+        }
+
+        // Edit goal dialog (steps only)
+        if (editing != null) {
+            AlertDialog(
+                onDismissRequest = { editing = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val newGoal = tmpGoal.toIntOrNull()
+                        if (newGoal != null && newGoal > 0) editing!!.stepsGoal = newGoal
+                        editing = null
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+                title = { Text("Edit Steps Goal") },
+                text = {
+                    OutlinedTextField(
+                        value = tmpGoal,
+                        onValueChange = { tmpGoal = it },
+                        label = { Text("Steps goal") },
+                        singleLine = true
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayRow(day: DayPlan, canEdit: Boolean, onEdit: () -> Unit) {
+    val progress = (day.stepsActual.toFloat() / day.stepsGoal).coerceIn(0f, 1f)
+    val percent = (progress * 100).toInt()
+    val reached = percent >= 100
+
+    Card {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${fmtWeekday(day.dateMillis)}, ${fmtMd(day.dateMillis)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.weight(1f))
+                AssistChip(onClick = {}, label = { Text(if (reached) "Goal Reached" else "$percent%") })
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Steps", modifier = Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("$percent%", fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "${day.stepsActual} / ${day.stepsGoal}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onEdit, enabled = canEdit) { Text("Edit Goal") }
+        }
+    }
+}
+
+/* ------------------ date helpers & mock data ------------------ */
+
+private fun startOfTodayMillis(): Long =
+    Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+private fun mondayOfWeek(timeMillis: Long): Long {
+    val c = Calendar.getInstance().apply { timeInMillis = timeMillis; setHMSMZero() }
+    val dow = c.get(Calendar.DAY_OF_WEEK)
+    val delta = when (dow) {
+        Calendar.MONDAY -> 0
+        Calendar.SUNDAY -> -6
+        else -> Calendar.MONDAY - dow
+    }
+    c.add(Calendar.DAY_OF_MONTH, delta)
+    return c.timeInMillis
+}
+
+private fun shiftWeek(mondayMillis: Long, deltaWeeks: Int): Long =
+    Calendar.getInstance().apply { timeInMillis = mondayMillis; add(Calendar.DAY_OF_MONTH, deltaWeeks * 7) }.timeInMillis
+
+private fun Calendar.setHMSMZero() {
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}
+
+private fun generateWeek(mondayMillis: Long): List<DayPlan> {
+    val actuals = listOf(9200, 11500, 7800, 12300, 8500, 2847, 6000)
+    val c = Calendar.getInstance().apply { timeInMillis = mondayMillis }
+    return (0 until 7).map { i ->
+        DayPlan(dateMillis = c.timeInMillis, stepsGoal = 10_000, stepsActual = actuals[i % actuals.size]).also {
+            c.add(Calendar.DAY_OF_MONTH, 1)
+        }
+    }
+}
+
+private val dfMd = SimpleDateFormat("MMM d", Locale.getDefault())
+private val dfW = SimpleDateFormat("EEE", Locale.getDefault())
+private fun fmtMd(millis: Long) = dfMd.format(Date(millis))
+private fun fmtWeekday(millis: Long) = dfW.format(Date(millis))
+private fun fmtRange(millis: Long) = dfMd.format(Date(millis))

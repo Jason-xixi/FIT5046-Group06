@@ -1,0 +1,184 @@
+package com.example.fit5046assignment
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.getValue
+import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            Fit5046assignmentTheme {
+                val navController = rememberNavController()
+                NavHost(navController = navController, startDestination = Destination.LOGIN.route) {
+                    composable(Destination.LOGIN.route) {
+                        Login(
+                            onLogin = {
+                                navController.navigate(Destination.MAIN.route) {
+                                    popUpTo(Destination.LOGIN.route) { inclusive = true }
+                                }
+                            },
+                            onGoToRegister = { navController.navigate(Destination.REGISTER.route) },
+                            onGoToForgetPassword = { navController.navigate(Destination.FORGET_PASSWORD.route) }
+                        )
+                    }
+                    composable(Destination.REGISTER.route) {
+                        Register(
+                            onRegister = {
+                                navController.navigate(Destination.LOGIN.route) {
+                                    popUpTo(Destination.LOGIN.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onGoToLogin = {
+                                navController.navigate(Destination.LOGIN.route) {
+                                    popUpTo(Destination.LOGIN.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable(Destination.FORGET_PASSWORD.route) {
+                        ForgetPassword(
+                            onSendCode = {
+                                navController.navigate(Destination.LOGIN.route) {
+                                    popUpTo(Destination.LOGIN.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onGoToLogin = {
+                                navController.navigate(Destination.LOGIN.route) {
+                                    popUpTo(Destination.LOGIN.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                    composable(Destination.MAIN.route) {
+                        MainScreen(
+                            trees = getSampleTrees(),
+                            appNavController = navController
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // sample data
+    private fun getSampleTrees(): List<Tree> {
+        return listOf(
+            Tree("Gum Tree", "Location A", "Description", 1000, R.drawable.gum_tree),
+            Tree("Maple Tree", "Location B", "Description", 1000, R.drawable.maple_tree),
+            Tree("Callery Pear", "Location C", "Description", 1000, R.drawable.callery_pear)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(trees: List<Tree>, appNavController: NavHostController) {
+    val navController = rememberNavController()
+
+    // List of destinations to be shown in the bottom bar
+    val bottomBarDestinations = listOf(
+        Destination.DASHBOARD,
+        Destination.PLANHISTORY,
+        Destination.TREE,
+        Destination.PROFILE
+    )
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Echo Walk",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFF4CAF50),
+                    titleContentColor = Color.White,      // Title text
+                    navigationIconContentColor = Color.White, // Menu icon
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar(
+                modifier = Modifier.padding(bottom = 20.dp),
+            ) {
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentDestination = navBackStackEntry?.destination
+
+                bottomBarDestinations.forEach { destination ->
+                    // Since we are iterating through a list that we know has non-null icons and labels,
+                    // we can use the non-null assertion operator (!!) for simplicity and clarity.
+                    NavigationBarItem(
+                        icon = {
+                            Icon(destination.icon!!, contentDescription = destination.label)
+                        },
+                        label = { Text(destination.label!!) },
+                        selected = currentDestination?.route == destination.route,
+                        onClick = {
+                            navController.navigate(destination.route) {
+
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    ) { paddingValues ->
+        NavHost(
+            navController = navController,
+            startDestination = Destination.DASHBOARD.route,
+            modifier = Modifier.padding(paddingValues)
+        ) {
+            composable(Destination.DASHBOARD.route) { DashboardScreen() }
+            composable(Destination.PLANHISTORY.route) { PlanHistoryScreen() }
+            composable(Destination.TREE.route) { TreeStoreScreen(trees = trees) }
+            composable(Destination.PROFILE.route) {
+                ProfilePreferencesScreen(
+                    onSignOut = {
+                        appNavController.navigate(Destination.LOGIN.route) {
+                            popUpTo(appNavController.graph.startDestinationId) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
