@@ -76,7 +76,7 @@ fun ProfilePreferencesScreen(onSignOut: () -> Unit) {
             .fillMaxSize()
             .background(Color(0xFFF9FAFB))
     ) {
-        AppHeader(title = "Profile")
+        AppHeader()
 
         LazyColumn(
             modifier = Modifier
@@ -285,7 +285,8 @@ fun ProfilePreferencesScreen(onSignOut: () -> Unit) {
 }
 
 @Composable
-private fun AppHeader(title: String) {
+private fun AppHeader() {
+    val title = "Profile"
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White,
@@ -488,3 +489,4 @@ private fun MenuItemCard(
         }
     }
 }
+
