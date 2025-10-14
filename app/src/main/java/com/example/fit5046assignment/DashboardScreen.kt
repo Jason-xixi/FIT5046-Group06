@@ -4,7 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
@@ -106,7 +106,7 @@ fun DashboardScreen() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     StatCard(
-                        icon = { Icon(Icons.Filled.DirectionsWalk, contentDescription = "Steps") },
+                        icon = { Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = "Steps") },
                         title = "Steps",
                         value = steps.toString(),
                         modifier = Modifier.weight(1f)

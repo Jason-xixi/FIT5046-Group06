@@ -4,14 +4,49 @@ package com.example.fit5046assignment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,16 +55,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
+@Suppress("DEPRECATION")
 @Composable
-fun ProfilePreferencesScreen(
-    onSignOut: () -> Unit
-) {
+fun ProfilePreferencesScreen(onSignOut: () -> Unit) {
     var goalType by remember { mutableStateOf("steps") }
     var region by remember { mutableStateOf("north-america") }
     var reminderTime by remember { mutableStateOf("09:00") }
@@ -46,18 +79,18 @@ fun ProfilePreferencesScreen(
         AppHeader(title = "Profile")
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // User Profile Section
             item { ProfileCard() }
 
-            // Activity Goal Type
             item {
                 PreferenceCard {
                     PreferenceItem(
-                        icon = Icons.Default.Flag,
+                        icon = Icons.Filled.Flag,
                         iconColor = Color(0xFF2563EB),
                         iconBackground = Color(0xFFDBEAFE),
                         title = "Activity Goal Type",
@@ -104,22 +137,21 @@ fun ProfilePreferencesScreen(
                                             }
                                         )
                                     }
-                                 }
+                                }
                             }
                         }
                     )
                 }
             }
 
-            // Region
             item {
                 PreferenceCard {
                     PreferenceItem(
-                        icon = Icons.Default.LocationOn,
+                        icon = Icons.Filled.LocationOn,
                         iconColor = Color(0xFF059669),
                         iconBackground = Color(0xFFD1FAE5),
                         title = "Region",
-                        subtitle = "For relevant tree planting locations",
+                        subtitle = "Choose where you want to plant trees",
                         trailing = {
                             ExposedDropdownMenuBox(
                                 expanded = showRegionDropdown,
@@ -141,7 +173,8 @@ fun ProfilePreferencesScreen(
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = showRegionDropdown)
                                     },
                                     modifier = Modifier
-                                        .width(140.dp),
+                                        .width(160.dp)
+                                        .menuAnchor(),
                                     textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
                                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
                                 )
@@ -172,15 +205,14 @@ fun ProfilePreferencesScreen(
                 }
             }
 
-            // Daily Reminder
             item {
                 PreferenceCard {
                     PreferenceItem(
-                        icon = Icons.Default.Schedule,
+                        icon = Icons.Filled.Schedule,
                         iconColor = Color(0xFFEA580C),
                         iconBackground = Color(0xFFFED7AA),
                         title = "Daily Reminder",
-                        subtitle = "Get motivated to start walking",
+                        subtitle = "Stay motivated to start walking",
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -205,7 +237,7 @@ fun ProfilePreferencesScreen(
 
             item {
                 MenuItemCard(
-                    icon = Icons.Default.Favorite,
+                    icon = Icons.Filled.Favorite,
                     iconColor = Color(0xFFDC2626),
                     iconBackground = Color(0xFFFEE2E2),
                     title = "Wish List",
@@ -213,18 +245,17 @@ fun ProfilePreferencesScreen(
                 )
             }
 
-            // Additional Menu Items（only keep Notifications + Sign out）
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MenuItemCard(
-                        icon = Icons.Default.Notifications,
+                        icon = Icons.Filled.Notifications,
                         iconColor = Color(0xFF4F46E5),
                         iconBackground = Color(0xFFE0E7FF),
                         title = "Notifications",
                         onClick = {}
                     )
                     MenuItemCard(
-                        icon = Icons.Default.Logout,
+                        icon = Icons.AutoMirrored.Filled.Logout,
                         iconColor = Color(0xFFDC2626),
                         iconBackground = Color(0xFFFEE2E2),
                         title = "Sign out",
@@ -233,17 +264,13 @@ fun ProfilePreferencesScreen(
                 }
             }
 
-            // Save Button
             item {
                 Button(
-                    onClick = {
-                    },
+                    onClick = {},
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2563EB)
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
                 ) {
                     Text(
                         text = "Save Preferences",
@@ -258,7 +285,7 @@ fun ProfilePreferencesScreen(
 }
 
 @Composable
-fun AppHeader(title: String) {
+private fun AppHeader(title: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = Color.White,
@@ -282,7 +309,7 @@ fun AppHeader(title: String) {
 }
 
 @Composable
-fun ProfileCard() {
+private fun ProfileCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -299,10 +326,11 @@ fun ProfileCard() {
                     .data("https://images.unsplash.com/photo-1640960543409-dbe56ccc30e2?w=200")
                     .crossfade(true)
                     .build(),
-                contentDescription = "Profile Avatar",
+                contentDescription = "Profile avatar",
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.LightGray, RoundedCornerShape(12.dp)),
                 contentScale = ContentScale.Crop
             )
 
@@ -325,7 +353,7 @@ fun ProfileCard() {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(Color(0xFF10B981), CircleShape)
+                            .background(Color(0xFF10B981), shape = CircleShape)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
@@ -334,7 +362,7 @@ fun ProfileCard() {
                         color = Color(0xFF059669)
                     )
                     Text(
-                        text = " • ",
+                        text = " - ",
                         fontSize = 12.sp,
                         color = Color(0xFF9CA3AF)
                     )
@@ -346,7 +374,7 @@ fun ProfileCard() {
                 }
             }
             Icon(
-                Icons.Default.ChevronRight,
+                imageVector = Icons.Filled.ChevronRight,
                 contentDescription = "Go to profile",
                 tint = Color(0xFF9CA3AF)
             )
@@ -355,16 +383,18 @@ fun ProfileCard() {
 }
 
 @Composable
-fun PreferenceCard(content: @Composable () -> Unit) {
+private fun PreferenceCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) { content() }
+    ) {
+        content()
+    }
 }
 
 @Composable
-fun PreferenceItem(
+private fun PreferenceItem(
     icon: ImageVector,
     iconColor: Color,
     iconBackground: Color,
@@ -381,11 +411,11 @@ fun PreferenceItem(
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .background(iconBackground, RoundedCornerShape(8.dp)),
+                .background(iconBackground, shape = RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                icon,
+                imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
                 modifier = Modifier.size(16.dp)
@@ -410,7 +440,7 @@ fun PreferenceItem(
 }
 
 @Composable
-fun MenuItemCard(
+private fun MenuItemCard(
     icon: ImageVector,
     iconColor: Color,
     iconBackground: Color,
@@ -432,10 +462,15 @@ fun MenuItemCard(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(iconBackground, RoundedCornerShape(8.dp)),
+                    .background(iconBackground, shape = RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(16.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(16.dp)
+                )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
@@ -445,7 +480,11 @@ fun MenuItemCard(
                 color = Color(0xFF111827),
                 modifier = Modifier.weight(1f)
             )
-            Icon(Icons.Default.ChevronRight, contentDescription = "Navigate", tint = Color(0xFF9CA3AF))
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = "Navigate",
+                tint = Color(0xFF9CA3AF)
+            )
         }
     }
 }

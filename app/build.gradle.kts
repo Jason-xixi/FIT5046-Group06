@@ -67,9 +67,8 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
 
-    // Firebase Auth (managed by BOM)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.com.google.firebase.firebase.auth.ktx2)
+    // Firebase Auth
+    implementation("com.google.firebase:firebase-auth-ktx:23.2.1")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

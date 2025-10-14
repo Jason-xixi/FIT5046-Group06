@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,7 +56,7 @@ fun PlanHistoryScreen() {
                 IconButton(
                     onClick = { monday = shiftWeek(monday, -1) },
                     enabled = monday > minMonday
-                ) { Icon(Icons.Filled.ArrowBack, contentDescription = "Previous Week") }
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Week") }
 
                 Text(
                     text = "${fmtRange(days.first().dateMillis)} — ${fmtRange(days.last().dateMillis)}",
@@ -69,7 +69,7 @@ fun PlanHistoryScreen() {
                 IconButton(
                     onClick = { monday = shiftWeek(monday, +1) },
                     enabled = monday < maxMonday
-                ) { Icon(Icons.Filled.ArrowForward, contentDescription = "Next Week") }
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Week") }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -210,8 +210,6 @@ private fun generateWeek(mondayMillis: Long): List<DayPlan> {
     }
 }
 
-private val dfMd = SimpleDateFormat("MMM d", Locale.getDefault())
-private val dfW = SimpleDateFormat("EEE", Locale.getDefault())
-private fun fmtMd(millis: Long) = dfMd.format(Date(millis))
-private fun fmtWeekday(millis: Long) = dfW.format(Date(millis))
-private fun fmtRange(millis: Long) = dfMd.format(Date(millis))
+private fun fmtMd(millis: Long) = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(millis))
+private fun fmtWeekday(millis: Long) = SimpleDateFormat("EEE", Locale.getDefault()).format(Date(millis))
+private fun fmtRange(millis: Long) = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(millis))

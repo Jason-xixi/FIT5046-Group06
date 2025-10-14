@@ -10,17 +10,21 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
 
     companion object {
-        @Volatile private var INSTANCE: AppDatabase? = null
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
 
         fun getDatabase(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
-                Room.databaseBuilder(
+                @Suppress("DEPRECATION")
+                val builder = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "app_database"
                 )
-                    .fallbackToDestructiveMigration()   // 开发期迁移方便
-                    .build().also { INSTANCE = it }
+                    .fallbackToDestructiveMigration()
+                    .build()
+
+                builder.also { INSTANCE = it }
             }
     }
 }
