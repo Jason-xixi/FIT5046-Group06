@@ -1,7 +1,8 @@
 package com.example.fit5046assignment
 
-
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,11 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -47,12 +53,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fit5046assignment.data.AppDatabase
 import com.example.fit5046assignment.data.User
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Login(
     modifier: Modifier = Modifier,
@@ -64,6 +75,8 @@ fun Login(
     var password by remember { mutableStateOf("") }
     var passwordVisibility by remember { mutableStateOf(false) }
     var isCheck by remember { mutableStateOf(false) }
+    var rememberedCredentials by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var emailMenuExpanded by remember { mutableStateOf(false) }
     val icon = if (passwordVisibility)
         Icons.Default.Visibility
     else
@@ -73,6 +86,62 @@ fun Login(
     val context = LocalContext.current
     val db = remember { AppDatabase.getDatabase(context) }
     val auth = remember { FirebaseAuth.getInstance() }
+    val defaultWebClientId = stringResource(id = R.string.default_web_client_id)
+    val googleSignInClient = remember(defaultWebClientId, context) {
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(defaultWebClientId)
+            .requestEmail()
+            .build()
+        GoogleSignIn.getClient(context, gso)
+    }
+    val googleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            val credential = GoogleAuthProvider.getCredential(account.idToken, null)
+            auth.signInWithCredential(credential)
+                .addOnSuccessListener { firebaseResult ->
+                    val firebaseUser = firebaseResult.user
+                    if (firebaseUser == null) {
+                        Toast.makeText(context, "Login failed.", Toast.LENGTH_SHORT).show()
+                        return@addOnSuccessListener
+                    }
+                    scope.launch {
+                        val profile = withContext(Dispatchers.IO) {
+                            db.userDao().getByUid(firebaseUser.uid) ?: run {
+                                val fallbackEmail = firebaseUser.email
+                                    ?: account.email
+                                    ?: "${firebaseUser.uid}@unknown"
+                                val newUser = User(
+                                    uid = firebaseUser.uid,
+                                    name = firebaseUser.displayName ?: account.displayName ?: "Google User",
+                                    email = fallbackEmail,
+                                    nickname = null,
+                                    gender = null,
+                                    age = null,
+                                    height = null,
+                                    weight = null
+                                )
+                                db.userDao().upsert(newUser)
+                                newUser
+                            }
+                        }
+                        rememberedCredentials = withContext(Dispatchers.IO) {
+                            RememberMeStorage.loadAll(context)
+                        }
+                        Toast.makeText(context, "Login successful!", Toast.LENGTH_SHORT).show()
+                        onLogin(profile)
+                    }
+                }
+                .addOnFailureListener { e ->
+                    Toast.makeText(context, e.localizedMessage ?: "Google sign-in failed.", Toast.LENGTH_SHORT).show()
+                }
+        } catch (e: ApiException) {
+            Toast.makeText(context, e.localizedMessage ?: "Google sign-in cancelled.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Box(Modifier.fillMaxSize().padding(top = 80.dp))
     {
@@ -102,13 +171,59 @@ fun Login(
                 modifier = Modifier.align(Alignment.Start).padding(start = 20.dp, bottom = 5.dp),
                 fontWeight = FontWeight.Medium
             )
-            OutlinedTextField(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                value = email,
-                onValueChange = { email = it },
-                placeholder = { Text("example@gmail.com") },
-                singleLine = true
-            )
+            ExposedDropdownMenuBox(
+                expanded = emailMenuExpanded && rememberedCredentials.isNotEmpty(),
+                onExpandedChange = { shouldExpand ->
+                    if (rememberedCredentials.isNotEmpty()) {
+                        emailMenuExpanded = shouldExpand
+                    }
+                }
+            ) {
+                OutlinedTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .menuAnchor(),
+                    value = email,
+                    onValueChange = { newValue ->
+                        email = newValue
+                        val trimmed = newValue.trim()
+                        val savedPassword = rememberedCredentials[trimmed]
+                        if (savedPassword != null) {
+                            password = savedPassword
+                            isCheck = true
+                        } else {
+                            password = ""
+                            passwordVisibility = false
+                            isCheck = false
+                        }
+                    },
+                    placeholder = { Text("example@gmail.com") },
+                    singleLine = true,
+                    trailingIcon = {
+                        if (rememberedCredentials.isNotEmpty()) {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = emailMenuExpanded)
+                        }
+                    }
+                )
+                ExposedDropdownMenu(
+                    expanded = emailMenuExpanded && rememberedCredentials.isNotEmpty(),
+                    onDismissRequest = { emailMenuExpanded = false }
+                ) {
+                    rememberedCredentials.keys.forEach { storedEmail ->
+                        DropdownMenuItem(
+                            text = { Text(storedEmail) },
+                            onClick = {
+                                email = storedEmail
+                                password = rememberedCredentials[storedEmail].orEmpty()
+                                isCheck = true
+                                passwordVisibility = false
+                                emailMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(25.dp))
             Text(
                 "Password*",
@@ -172,6 +287,18 @@ fun Login(
                                     db.userDao().getByUid(firebaseUser.uid)
                                 }
                                 if (profile != null) {
+                                    if (isCheck) {
+                                        withContext(Dispatchers.IO) {
+                                            RememberMeStorage.saveCredential(context, email.trim(), password)
+                                        }
+                                    } else {
+                                        withContext(Dispatchers.IO) {
+                                            RememberMeStorage.removeCredential(context, email.trim())
+                                        }
+                                    }
+                                    rememberedCredentials = withContext(Dispatchers.IO) {
+                                        RememberMeStorage.loadAll(context)
+                                    }
                                     Toast.makeText(context, "Login successful!", Toast.LENGTH_SHORT).show()
                                     onLogin(profile)
                                 } else {
@@ -217,7 +344,11 @@ fun Login(
                 )
             }
 
-            ElevatedButton(onClick = {},
+            ElevatedButton(
+                onClick = {
+                    emailMenuExpanded = false
+                    googleLauncher.launch(googleSignInClient.signInIntent)
+                },
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp, start = 50.dp, end = 50.dp))
             {
                 Image(
@@ -249,6 +380,9 @@ fun Login(
     }
 
     LaunchedEffect(Unit) {
+        rememberedCredentials = withContext(Dispatchers.IO) {
+            RememberMeStorage.loadAll(context)
+        }
         auth.currentUser?.uid?.let { uid ->
             val profile = withContext(Dispatchers.IO) {
                 db.userDao().getByUid(uid)

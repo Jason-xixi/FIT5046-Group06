@@ -66,7 +66,7 @@ fun ForgetPassword(
                 modifier = Modifier.padding(10.dp),
                 textAlign = TextAlign.Center,
                 fontSize = 15.sp,
-                text = "Enter your email and we'll send a 5-digit verification code instantly.",
+                text = "Enter your email and we'll send reset email instantly.",
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
             Spacer(modifier = Modifier.height(10.dp))

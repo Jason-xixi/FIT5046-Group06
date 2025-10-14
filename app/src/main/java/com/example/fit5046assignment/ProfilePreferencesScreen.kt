@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.google.firebase.auth.FirebaseAuth
 
 @Suppress("DEPRECATION")
 @Composable
@@ -259,7 +260,10 @@ fun ProfilePreferencesScreen(onSignOut: () -> Unit) {
                         iconColor = Color(0xFFDC2626),
                         iconBackground = Color(0xFFFEE2E2),
                         title = "Sign out",
-                        onClick = onSignOut
+                        onClick = {
+                            FirebaseAuth.getInstance().signOut()
+                            onSignOut()
+                        }
                     )
                 }
             }

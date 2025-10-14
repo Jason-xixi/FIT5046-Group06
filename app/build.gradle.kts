@@ -44,36 +44,31 @@ android {
 
 dependencies {
     // ---------- Jetpack & Compose ----------
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.androidx.lifecycle.livedata.ktx)
-
-    // Compose BOM manages versions for compose artifacts
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.core.ktx.v1131)
+    implementation(libs.androidx.lifecycle.runtime.ktx.v284)
+    implementation(libs.androidx.activity.compose.v192)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx.v284)
+    implementation(libs.androidx.lifecycle.livedata.ktx.v284)
+    implementation(platform(libs.androidx.compose.bom.v20240600))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.material3)
+    implementation(libs.androidx.compose.material.material.icons.extended)
     implementation(libs.androidx.foundation)
-    implementation(libs.androidx.navigation.compose)
-
-    // Coil image loading
-    implementation(libs.coil.compose)
-
-    // Room + KSP
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    ksp(libs.room.compiler)
-
-    // Firebase Auth
-    implementation("com.google.firebase:firebase-auth-ktx:23.2.1")
+    implementation(libs.androidx.navigation.compose.v280)
+    implementation(libs.coil.compose.v260)
+    implementation(libs.androidx.room.runtime.v261)
+    implementation(libs.androidx.room.ktx.v261)
+    implementation(libs.androidx.compose.material3.material3)
+    implementation(libs.google.play.services.auth)
+    ksp(libs.androidx.room.compiler.v261)
+    implementation(platform(libs.firebase.bom.v3340))
+    implementation(libs.com.google.firebase.firebase.auth.ktx2)
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    androidTestImplementation(libs.androidx.junit.v121)
+    androidTestImplementation(libs.androidx.espresso.core.v361)
+    androidTestImplementation(platform(libs.androidx.compose.bom.v20240600))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }
