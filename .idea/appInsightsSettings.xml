@@ -8,10 +8,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="com.example.fit5046assignment" />
+                  <option name="mobileSdkAppId" value="1:181426407805:android:f63caf6bce51c0d920a414" />
+                  <option name="projectId" value="fit5046assignment-a4eaa" />
+                  <option name="projectNumber" value="181426407805" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />

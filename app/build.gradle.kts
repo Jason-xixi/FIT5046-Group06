@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.coil.compose.v260)
     implementation(libs.androidx.room.runtime.v261)
     implementation(libs.androidx.room.ktx.v261)
+    implementation(libs.androidx.compose.material3.material3)
     ksp(libs.androidx.room.compiler.v261)
     implementation(platform(libs.firebase.bom.v3340))
     implementation(libs.com.google.firebase.firebase.auth.ktx2)
