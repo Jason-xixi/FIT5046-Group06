@@ -140,6 +140,7 @@ fun Register(
                                     db.userDao().upsert(user)
 
                                     withContext(Dispatchers.Main) {
+                                        auth.signOut()
                                         Toast.makeText(context, "Registration successful!", Toast.LENGTH_SHORT).show()
                                         onRegister() // 跳转下一页
                                     }
@@ -311,6 +312,7 @@ fun Register(
                         value = gender,
                         onValueChange = {},
                         modifier = Modifier
+                            .menuAnchor()
                             .fillMaxWidth(),
                         readOnly = true,
                         trailingIcon = {
