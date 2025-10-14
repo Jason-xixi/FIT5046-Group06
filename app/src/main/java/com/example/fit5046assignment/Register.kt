@@ -112,7 +112,7 @@ fun Register(
                             return@ElevatedButton
                         }
 
-                        // 2) Firebase 注册（负责会话与“记住我”）
+                        // 2) Firebase
                         val auth = FirebaseAuth.getInstance()
                         auth.createUserWithEmailAndPassword(email.trim(), password)
                             .addOnSuccessListener { res ->
