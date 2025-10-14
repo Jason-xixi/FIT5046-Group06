@@ -25,7 +25,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.getValue
-import com.example.fit5046assignment.ProfilePreferencesScreen
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 
 class MainActivity : ComponentActivity() {

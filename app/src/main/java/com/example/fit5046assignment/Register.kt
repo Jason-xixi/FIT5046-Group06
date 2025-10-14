@@ -29,6 +29,7 @@ import com.example.fit5046assignment.data.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun Register(
@@ -75,7 +76,7 @@ fun Register(
             ) {
                 ElevatedButton(
                     onClick = {
-                        // Basic input validation
+                        // 1) 基础校验
                         if (name.isBlank() || email.isBlank() || password.isBlank()) {
                             Toast.makeText(context, "Please fill all required fields.", Toast.LENGTH_SHORT).show()
                             return@ElevatedButton
@@ -84,45 +85,54 @@ fun Register(
                             Toast.makeText(context, "Passwords do not match.", Toast.LENGTH_SHORT).show()
                             return@ElevatedButton
                         }
+                        // 简单邮箱格式
+                        val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$".toRegex()
+                        if (!emailRegex.matches(email.trim())) {
+                            Toast.makeText(context, "Invalid email format.", Toast.LENGTH_SHORT).show()
+                            return@ElevatedButton
+                        }
 
-                        // Launch a coroutine for database operation
-                        scope.launch {
-                            val existingUser = db.userDao().getUserByEmail(email)
-                            if (existingUser != null) {
-                                // Show error if email already exists
-                                withContext(Dispatchers.Main) {
-                                    Toast.makeText(context, "Email already registered.", Toast.LENGTH_SHORT).show()
+                        // 2) Firebase 注册（负责会话与“记住我”）
+                        val auth = FirebaseAuth.getInstance()
+                        auth.createUserWithEmailAndPassword(email.trim(), password)
+                            .addOnSuccessListener { res ->
+                                val uid = res.user?.uid
+                                if (uid == null) {
+                                    Toast.makeText(context, "Failed to get user id.", Toast.LENGTH_SHORT).show()
+                                    return@addOnSuccessListener
                                 }
-                            } else {
-                                // Create User object and insert into database
+
+                                // 3) 构造本地 Profile（记得带上 uid）
                                 val user = User(
+                                    uid = uid,
                                     name = name,
-                                    email = email,
-                                    password = password, // In a real app, hash the password!
+                                    email = email.trim(),
                                     nickname = nickname.takeIf { it.isNotBlank() },
                                     gender = gender.takeIf { it != "Select gender" },
                                     age = age.toIntOrNull(),
                                     height = height.toDoubleOrNull(),
                                     weight = weight.toDoubleOrNull()
                                 )
-                                db.userDao().insertUser(user)
 
-                                // Switch to Main thread for UI operations (Toast, Navigation)
-                                withContext(Dispatchers.Main) {
-                                    Toast.makeText(context, "Registration successful!", Toast.LENGTH_SHORT).show()
-                                    onRegister() // Navigate to the next screen
+                                // 4) 在 IO 线程写 Room
+                                scope.launch(Dispatchers.IO) {
+                                    // 如果你的 Dao 还是 insert() 就用 insert；推荐 upsert(onConflict=REPLACE)
+                                    db.userDao().upsert(user)
+
+                                    withContext(Dispatchers.Main) {
+                                        Toast.makeText(context, "Registration successful!", Toast.LENGTH_SHORT).show()
+                                        onRegister() // 跳转下一页
+                                    }
                                 }
                             }
-                        }
+                            .addOnFailureListener { e ->
+                                Toast.makeText(context, e.localizedMessage ?: "Register failed.", Toast.LENGTH_SHORT).show()
+                            }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF70DB93))
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.running),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Image(painter = painterResource(R.drawable.running), contentDescription = null, modifier = Modifier.size(20.dp))
                     Text("Register", color = Color.Black, modifier = Modifier.padding(start = 10.dp))
                 }
 

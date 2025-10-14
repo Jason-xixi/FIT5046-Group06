@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "181426407805",
+    "project_id": "fit5046assignment-a4eaa",
+    "storage_bucket": "fit5046assignment-a4eaa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:181426407805:android:f63caf6bce51c0d920a414",
+        "android_client_info": {
+          "package_name": "com.example.fit5046assignment"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCs1uBot-bF-ub6P9mZm_46ElBxFqbxr_w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
