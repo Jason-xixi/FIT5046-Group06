@@ -19,13 +19,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
+import com.example.fit5046assignment.data.User
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,10 +37,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             Fit5046assignmentTheme {
                 val navController = rememberNavController()
+                var currentUser by remember { mutableStateOf<User?>(null) }
                 NavHost(navController = navController, startDestination = Destination.LOGIN.route) {
                     composable(Destination.LOGIN.route) {
                         Login(
-                            onLogin = {
+                            onLogin = { user ->
+                                currentUser = user
                                 navController.navigate(Destination.MAIN.route) {
                                     popUpTo(Destination.LOGIN.route) { inclusive = true }
                                 }
@@ -81,7 +86,16 @@ class MainActivity : ComponentActivity() {
                     composable(Destination.MAIN.route) {
                         MainScreen(
                             trees = getSampleTrees(),
-                            appNavController = navController
+                            currentUser = currentUser,
+                            onSignOut = {
+                                currentUser = null
+                                navController.navigate(Destination.LOGIN.route) {
+                                    popUpTo(navController.graph.startDestinationId) {
+                                        inclusive = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
                 }
@@ -101,7 +115,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(trees: List<Tree>, appNavController: NavHostController) {
+fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
     val navController = rememberNavController()
 
     // List of destinations to be shown in the bottom bar
@@ -169,14 +183,17 @@ fun MainScreen(trees: List<Tree>, appNavController: NavHostController) {
             composable(Destination.TREE.route) { TreeStoreScreen(trees = trees) }
             composable(Destination.PROFILE.route) {
                 ProfilePreferencesScreen(
-                    onSignOut = {
-                        appNavController.navigate(Destination.LOGIN.route) {
-                            popUpTo(appNavController.graph.startDestinationId) {
-                                inclusive = true
-                            }
-                            launchSingleTop = true
-                        }
+                    user = currentUser,
+                    onSignOut = onSignOut,
+                    onViewProfile = {
+                        navController.navigate(Destination.PROFILE_DETAILS.route)
                     }
+                )
+            }
+            composable(Destination.PROFILE_DETAILS.route) {
+                ProfileDetailsScreen(
+                    user = currentUser,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

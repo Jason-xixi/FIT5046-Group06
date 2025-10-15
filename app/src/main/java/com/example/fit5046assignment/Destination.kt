@@ -21,5 +21,6 @@ enum class Destination(
     DASHBOARD("dashboard", "Dashboard", Icons.Default.Home),
     PLANHISTORY("planhistory", "PlanHistory", Icons.Default.History),
     TREE("tree", "TreeStore", Icons.Default.Storefront),
-    PROFILE("profile", "Profile", Icons.Default.AccountCircle)
+    PROFILE("profile", "Profile", Icons.Default.AccountCircle),
+    PROFILE_DETAILS("profile/details")
 }
