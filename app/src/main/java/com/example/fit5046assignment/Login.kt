@@ -51,16 +51,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.fit5046assignment.data.AppDatabase
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.toFirestoreMap
+import com.example.fit5046assignment.data.userFromFirestore
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.ktx.firestore
+import com.google.firebase.ktx.Firebase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.tasks.await
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +88,6 @@ fun Login(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val db = remember { AppDatabase.getDatabase(context) }
     val auth = remember { FirebaseAuth.getInstance() }
     val defaultWebClientId = stringResource(id = R.string.default_web_client_id)
     val googleSignInClient = remember(defaultWebClientId, context) {
@@ -110,23 +113,33 @@ fun Login(
                     }
                     scope.launch {
                         val profile = withContext(Dispatchers.IO) {
-                            db.userDao().getByUid(firebaseUser.uid) ?: run {
-                                val fallbackEmail = firebaseUser.email
-                                    ?: account.email
-                                    ?: "${firebaseUser.uid}@unknown"
-                                val newUser = User(
-                                    uid = firebaseUser.uid,
-                                    name = firebaseUser.displayName ?: account.displayName ?: "Google User",
-                                    email = fallbackEmail,
-                                    nickname = null,
-                                    gender = null,
-                                    age = null,
-                                    height = null,
-                                    weight = null
-                                )
-                                db.userDao().upsert(newUser)
-                                newUser
-                            }
+                            fetchRemoteUser(firebaseUser.uid)
+                                ?: run {
+                                    val fallbackEmail = firebaseUser.email
+                                        ?: account.email
+                                        ?: "${firebaseUser.uid}@unknown"
+                                    val newUser = User(
+                                        uid = firebaseUser.uid,
+                                        name = firebaseUser.displayName ?: account.displayName ?: "Google User",
+                                        email = fallbackEmail,
+                                        nickname = null,
+                                        gender = null,
+                                        age = null,
+                                        height = null,
+                                        weight = null
+                                    )
+                                    val saveResult = runCatching {
+                                        Firebase.firestore.collection("users")
+                                            .document(firebaseUser.uid)
+                                            .set(newUser.toFirestoreMap())
+                                            .await()
+                                    }
+                                    if (saveResult.isFailure) null else newUser
+                                }
+                        }
+                        if (profile == null) {
+                            Toast.makeText(context, "Failed to load profile.", Toast.LENGTH_SHORT).show()
+                            return@launch
                         }
                         rememberedCredentials = withContext(Dispatchers.IO) {
                             RememberMeStorage.loadAll(context)
@@ -284,7 +297,7 @@ fun Login(
                             }
                             scope.launch {
                                 val profile = withContext(Dispatchers.IO) {
-                                    db.userDao().getByUid(firebaseUser.uid)
+                                    fetchRemoteUser(firebaseUser.uid)
                                 }
                                 if (profile != null) {
                                     if (isCheck) {
@@ -385,9 +398,27 @@ fun Login(
         }
         auth.currentUser?.uid?.let { uid ->
             val profile = withContext(Dispatchers.IO) {
-                db.userDao().getByUid(uid)
+                fetchRemoteUser(uid)
             }
             profile?.let { onLogin(it) }
         }
+    }
+}
+
+private suspend fun fetchRemoteUser(uid: String): User? {
+    return try {
+        val snapshot = Firebase.firestore.collection("users")
+            .document(uid)
+            .get()
+            .await()
+
+        if (!snapshot.exists()) {
+            return null
+        }
+
+        val data = snapshot.data ?: return null
+        userFromFirestore(snapshot.id, data)
+    } catch (e: Exception) {
+        null
     }
 }

@@ -43,12 +43,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.example.fit5046assignment.data.AppDatabase
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.toFirestoreMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.ktx.firestore
+import com.google.firebase.ktx.Firebase
+import kotlinx.coroutines.tasks.await
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,12 +75,9 @@ fun Register(
     var weight by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
 
-    // Coroutine scope to launch database operations
+    // Coroutine scope for async work
     val scope = rememberCoroutineScope()
-    // Context to get database instance and show Toasts
     val context = LocalContext.current
-    // Get database instance
-    val db = remember { AppDatabase.getDatabase(context) }
 
     val icon = if (passwordVisibility) Icons.Default.Visibility else Icons.Default.VisibilityOff
     val confirmIcon =
@@ -134,10 +134,24 @@ fun Register(
                                     weight = weight.toDoubleOrNull()
                                 )
 
-                                // 4) 在 IO 线程写 Room
+                                val firestore = Firebase.firestore
+                                // 4) 在 IO 线程写 Firestore
                                 scope.launch(Dispatchers.IO) {
-                                    // 如果你的 Dao 还是 insert() 就用 insert；推荐 upsert(onConflict=REPLACE)
-                                    db.userDao().upsert(user)
+                                    val userToSave = user
+                                    val userMap = userToSave.toFirestoreMap()
+                                    val saveResult = runCatching {
+                                        firestore.collection("users")
+                                            .document(uid)
+                                            .set(userMap)
+                                            .await()
+                                    }
+                                    if (saveResult.isFailure) {
+                                        val message = saveResult.exceptionOrNull()?.localizedMessage ?: "Failed to save profile."
+                                        withContext(Dispatchers.Main) {
+                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                        }
+                                        return@launch
+                                    }
 
                                     withContext(Dispatchers.Main) {
                                         auth.signOut()

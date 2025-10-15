@@ -26,10 +26,13 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.firebase.auth.FirebaseAuth
+import com.example.fit5046assignment.data.User
 
 @Composable
 fun ProfilePreferencesScreen(
-    onSignOut: () -> Unit
+    user: User?,
+    onSignOut: () -> Unit,
+    onViewProfile: () -> Unit
 ) {
     var goalType by remember { mutableStateOf("steps") }
     var region by remember { mutableStateOf("north-america") }
@@ -38,7 +41,6 @@ fun ProfilePreferencesScreen(
 
     var showGoalTypeDropdown by remember { mutableStateOf(false) }
     var showRegionDropdown by remember { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -52,7 +54,11 @@ fun ProfilePreferencesScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // User Profile Section
-            item { ProfileCard() }
+            item {
+                ProfileCard(user = user, onClick = {
+                    if (user != null) onViewProfile()
+                })
+            }
 
             // Activity Goal Type
             item {
@@ -82,8 +88,7 @@ fun ProfilePreferencesScreen(
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = showGoalTypeDropdown)
                                     },
                                     modifier = Modifier
-                                        .width(120.dp)
-                                        .menuAnchor(),
+                                        .width(120.dp),
                                     textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
                                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
                                 )
@@ -259,6 +264,7 @@ fun ProfilePreferencesScreen(
             }
         }
     }
+
 }
 
 @Composable
@@ -286,9 +292,13 @@ fun AppHeader(title: String) {
 }
 
 @Composable
-fun ProfileCard() {
+fun ProfileCard(user: User?, onClick: () -> Unit) {
+    val displayName = user?.nickname?.takeIf { it.isNotBlank() } ?: user?.name ?: "EcoWalker"
+    val identifier = user?.email?.let { "Email: $it" } ?: "ID: eco_walker_2024"
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = user != null, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -314,13 +324,13 @@ fun ProfileCard() {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "EcoWalker",
+                    text = displayName,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF111827)
                 )
                 Text(
-                    text = "ID: eco_walker_2024",
+                    text = identifier,
                     fontSize = 12.sp,
                     color = Color(0xFF6B7280)
                 )
@@ -357,6 +367,145 @@ fun ProfileCard() {
         }
     }
 }
+
+@Composable
+fun ProfileDetailsScreen(
+    user: User?,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF9FAFB))
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Profile Details",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF111827)
+            )
+        }
+
+        if (user == null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AccountCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF9CA3AF),
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        text = "No profile data available.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF6B7280)
+                    )
+                }
+            }
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data("https://images.unsplash.com/photo-1640960543409-dbe56ccc30e2?w=200")
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Profile Avatar",
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(RoundedCornerShape(16.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Column {
+                            Text(
+                                text = user.nickname?.takeIf { it.isNotBlank() } ?: user.name ?: "EcoWalker",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF111827)
+                            )
+                            Text(
+                                text = user.email ?: "ID: eco_walker_2024",
+                                fontSize = 14.sp,
+                                color = Color(0xFF6B7280)
+                            )
+                        }
+                    }
+
+                    Divider(color = Color(0xFFF3F4F6))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ProfileDetailRow(label = "Name", value = user.name)
+                        ProfileDetailRow(label = "Email", value = user.email)
+                        ProfileDetailRow(label = "Nickname", value = user.nickname)
+                        ProfileDetailRow(label = "Gender", value = user.gender)
+                        ProfileDetailRow(label = "Age", value = user.age?.toString())
+                        ProfileDetailRow(
+                            label = "Height",
+                            value = user.height?.let { "${trimTrailingZeros(it)} cm" }
+                        )
+                        ProfileDetailRow(
+                            label = "Weight",
+                            value = user.weight?.let { "${trimTrailingZeros(it)} kg" }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileDetailRow(label: String, value: String?) {
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = value?.takeIf { it.isNotBlank() } ?: "Not provided",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun trimTrailingZeros(number: Double): String =
+    if (number % 1.0 == 0.0) number.toInt().toString() else number.toString()
 
 @Composable
 fun PreferenceCard(content: @Composable () -> Unit) {
