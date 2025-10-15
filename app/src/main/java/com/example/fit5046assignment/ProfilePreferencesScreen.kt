@@ -20,12 +20,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.firebase.auth.FirebaseAuth
+import com.example.fit5046assignment.components.ScreenHeader
 import com.example.fit5046assignment.data.User
 
 @Composable
@@ -46,7 +46,7 @@ fun ProfilePreferencesScreen(
             .fillMaxSize()
             .background(Color(0xFFF9FAFB))
     ) {
-        AppHeader(title = "Profile")
+        ScreenHeader(title = "Profile")
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -265,30 +265,6 @@ fun ProfilePreferencesScreen(
         }
     }
 
-}
-
-@Composable
-fun AppHeader(title: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        shadowElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = title,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF111827)
-            )
-        }
-    }
 }
 
 @Composable

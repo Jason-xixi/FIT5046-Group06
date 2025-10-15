@@ -1,20 +1,46 @@
 package com.example.fit5046assignment
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.fit5046assignment.components.ScreenHeader
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
+import java.util.Calendar
 
 private data class DayPlan(
     val dateMillis: Long,
@@ -24,83 +50,79 @@ private data class DayPlan(
 
 @Composable
 fun PlanHistoryScreen() {
-    // Week anchors
     val currentMonday = remember { mondayOfWeek(System.currentTimeMillis()) }
-    val minMonday = remember { shiftWeek(currentMonday, -1) } // last week
-    val maxMonday = remember { shiftWeek(currentMonday, +1) } // next week
+    val minMonday = remember { shiftWeek(currentMonday, -1) }
+    val maxMonday = remember { shiftWeek(currentMonday, +1) }
     val startOfToday = remember { startOfTodayMillis() }
 
     var monday by remember { mutableStateOf(currentMonday) }
     var days by remember(monday) { mutableStateOf(generateWeek(monday)) }
 
-    // Edit dialog
     var editing by remember { mutableStateOf<DayPlan?>(null) }
     var tmpGoal by remember { mutableStateOf("") }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenHeader(title = "Plan / History")
 
-            // Big centered title
-            Text(
-                text = "Plan / History",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { monday = shiftWeek(monday, -1) },
+                        enabled = monday > minMonday
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Week") }
 
-            Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "${fmtRange(days.first().dateMillis)} — ${fmtRange(days.last().dateMillis)}",
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
 
-            // Week header with limited navigation
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { monday = shiftWeek(monday, -1) },
-                    enabled = monday > minMonday
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Week") }
+                    IconButton(
+                        onClick = { monday = shiftWeek(monday, +1) },
+                        enabled = monday < maxMonday
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Week") }
+                }
 
-                Text(
-                    text = "${fmtRange(days.first().dateMillis)} — ${fmtRange(days.last().dateMillis)}",
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Spacer(Modifier.height(12.dp))
 
-                IconButton(
-                    onClick = { monday = shiftWeek(monday, +1) },
-                    enabled = monday < maxMonday
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Week") }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Card {
-                Text(
-                    text = "Set a daily steps goal. Status is based only on steps.",
-                    modifier = Modifier.padding(14.dp),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(days) { day ->
-                    val canEdit = day.dateMillis >= startOfToday
-                    DayRow(
-                        day = day,
-                        canEdit = canEdit,
-                        onEdit = {
-                            editing = day
-                            tmpGoal = day.stepsGoal.toString()
-                        }
+                Card {
+                    Text(
+                        text = "Set a daily steps goal. Status is based only on steps.",
+                        modifier = Modifier.padding(14.dp),
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
-                item { Spacer(Modifier.height(8.dp)) }
+
+                Spacer(Modifier.height(12.dp))
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(days) { day ->
+                        val canEdit = day.dateMillis >= startOfToday
+                        DayRow(
+                            day = day,
+                            canEdit = canEdit,
+                            onEdit = {
+                                editing = day
+                                tmpGoal = day.stepsGoal.toString()
+                            }
+                        )
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
+                }
             }
         }
 
-        // Edit goal dialog (steps only)
         if (editing != null) {
             AlertDialog(
                 onDismissRequest = { editing = null },
@@ -170,8 +192,6 @@ private fun DayRow(day: DayPlan, canEdit: Boolean, onEdit: () -> Unit) {
         }
     }
 }
-
-/* ------------------ date helpers & mock data ------------------ */
 
 private fun startOfTodayMillis(): Long =
     Calendar.getInstance().apply {
