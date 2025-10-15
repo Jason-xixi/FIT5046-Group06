@@ -1,1 +1,76 @@
-/build
+# ============================================
+# OS SYSTEM FILES
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ============================================
+# ANDROID / GRADLE / JAVA
+# ============================================
+
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+.gradle/
+local.properties
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+captures/
+.navigation/
+.cxx/
+.externalNativeBuild/
+**/.gradle/
+**/build/
+
+# ============================================
+# KOTLIN / JAVA
+# ============================================
+*.class
+*.log
+*.jar
+*.war
+*.ear
+
+# ============================================
+# GOOGLE / FIREBASE
+# ============================================
+# Firebase local config
+google-services.json
+
+# If you ever use Google Service for iOS, ignore plist too
+GoogleService-Info.plist
+
+# ============================================
+# MISC
+# ============================================
+.env
+*.keystore
+*.jks
+*.orig
+*.bak
+
+# ============================================
+# MAC TEMP / CACHE FILES
+# ============================================
+._*
+.Spotlight-V100
+.Trashes
+*.swp
+*.swo
+*.tmp
