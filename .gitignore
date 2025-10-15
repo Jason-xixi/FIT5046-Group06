@@ -1,15 +1,42 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+### Gradle ###
+.gradle/
+**/.gradle/
+build/
+**/build/
+.gradle/7.*/fileHashes/
+.gradle/7.*/buildOutputCleanup/
+.gradle/8.*/fileHashes/
+.gradle/8.*/buildOutputCleanup/
+!gradle/wrapper/gradle-wrapper.jar
+.gradletasknamecache
+
+### Local configuration ###
 local.properties
+/.idea/
+*.iml
+*.ipr
+*.iws
+
+### OS artifacts ###
+.DS_Store
+Thumbs.db
+
+### Android/Studio generated ###
+.cxx/
+.externalNativeBuild/
+captures/
+*.log
+*.hprof
+
+### Keystore files ###
+*.keystore
+*.jks
+*.pem
+
+### Kotlin/Compose ###
+.kotlin/
+
+### Misc ###
+*.orig
+*.bak
+*.swp

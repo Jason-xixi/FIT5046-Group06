@@ -1,76 +1,42 @@
-# ============================================
-# OS SYSTEM FILES
-# ============================================
-
-# macOS
-.DS_Store
-.AppleDouble
-.LSOverride
-
-# Windows
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-
-# ============================================
-# ANDROID / GRADLE / JAVA
-# ============================================
-
-# Gradle
+### Gradle ###
 .gradle/
+**/.gradle/
 build/
 **/build/
+.gradle/7.*/fileHashes/
+.gradle/7.*/buildOutputCleanup/
+.gradle/8.*/fileHashes/
+.gradle/8.*/buildOutputCleanup/
 !gradle/wrapper/gradle-wrapper.jar
-.gradle/
-local.properties
+.gradletasknamecache
 
-# IntelliJ / Android Studio
-.idea/
+### Local configuration ###
+local.properties
+/.idea/
 *.iml
 *.ipr
 *.iws
-out/
-captures/
-.navigation/
+
+### OS artifacts ###
+.DS_Store
+Thumbs.db
+
+### Android/Studio generated ###
 .cxx/
 .externalNativeBuild/
-**/.gradle/
-**/build/
-
-# ============================================
-# KOTLIN / JAVA
-# ============================================
-*.class
+captures/
 *.log
-*.jar
-*.war
-*.ear
+*.hprof
 
-# ============================================
-# GOOGLE / FIREBASE
-# ============================================
-# Firebase local config
-google-services.json
-
-# If you ever use Google Service for iOS, ignore plist too
-GoogleService-Info.plist
-
-# ============================================
-# MISC
-# ============================================
-.env
+### Keystore files ###
 *.keystore
 *.jks
+*.pem
+
+### Kotlin/Compose ###
+.kotlin/
+
+### Misc ###
 *.orig
 *.bak
-
-# ============================================
-# MAC TEMP / CACHE FILES
-# ============================================
-._*
-.Spotlight-V100
-.Trashes
 *.swp
-*.swo
-*.tmp
