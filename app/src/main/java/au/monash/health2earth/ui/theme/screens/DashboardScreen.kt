@@ -5,35 +5,52 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fit5046assignment.sensors.CsvSensors
+import com.example.fit5046assignment.sensors.CsvSensors.LiveMetrics
 import kotlin.math.min
 
 @Composable
 fun DashboardScreen() {
-    // Demo data
-    val steps = 2847
+    val context = LocalContext.current
+    val metricsFlow = remember(context) {
+        CsvSensors.metricsFlow(
+            context = context,
+            speed = 10.0,
+            loop = true,
+            userHeightCm = 170,
+            userWeightKg = 70
+        )
+    }
+    val metrics by metricsFlow.collectAsState(initial = LiveMetrics())
+
+    val steps = metrics.steps
     val goal = 10_000f
-    val distanceKm = 2.28f
-    val calories = 114
-    val activeMin = 28
-    val ecoPoints = 1250
-    val ecoDeltaToday = 28
+    val distanceKm = metrics.distanceKm
+    val calories = metrics.calories.toInt()
+    val activeMin = metrics.activeMinutes
+    val ecoPoints = (metrics.calories * 0.5).toInt()
+    val ecoDeltaToday = (metrics.calories * 0.1).toInt()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         val scrollState = rememberScrollState()
