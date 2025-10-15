@@ -36,6 +36,8 @@ object CsvSensors {
         val calories: Double = 0.0
     )
 
+    data class TimelineEntry(val timestampMs: Long, val metrics: LiveMetrics)
+
     /**
      * Public entry point: returns a Flow producing live dashboard metrics computed from
      * the heart-rate and step CSV sources.
@@ -74,6 +76,39 @@ object CsvSensors {
             jobHr.cancel()
             jobSteps.cancel()
         }
+    }
+
+    fun metricsTimeline(
+        context: Context,
+        defaultIntervalMs: Long = 1_000L,
+        userHeightCm: Int? = null,
+        userWeightKg: Int? = null
+    ): List<TimelineEntry> {
+        val heartSamples = loadHeartRate(context, "heart_rate.csv", defaultIntervalMs)
+        val stepSamples = loadSteps(context, "steps_tracker_dataset.csv", defaultIntervalMs)
+        if (heartSamples.isEmpty() && stepSamples.isEmpty()) return emptyList()
+
+        val timestamps = (heartSamples.map { it.timestampMs } + stepSamples.map { it.timestampMs })
+            .distinct()
+            .sorted()
+
+        val timeline = mutableListOf<TimelineEntry>()
+        val accumulator = MetricsAccumulator(userHeightCm, userWeightKg)
+        var heartIndex = 0
+        var stepIndex = 0
+
+        for (ts in timestamps) {
+            while (heartIndex < heartSamples.size && heartSamples[heartIndex].timestampMs <= ts) {
+                accumulator.onHeart(heartSamples[heartIndex])
+                heartIndex++
+            }
+            while (stepIndex < stepSamples.size && stepSamples[stepIndex].timestampMs <= ts) {
+                accumulator.onSteps(stepSamples[stepIndex])
+                stepIndex++
+            }
+            timeline += TimelineEntry(ts, accumulator.snapshot())
+        }
+        return timeline
     }
 
     // region CSV loading -------------------------------------------------------------------------
@@ -288,4 +323,3 @@ object CsvSensors {
         }
     }
 }
-

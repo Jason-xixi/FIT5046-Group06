@@ -43,29 +43,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fit5046assignment.components.ScreenHeader
-import com.example.fit5046assignment.sensors.CsvSensors
-import com.example.fit5046assignment.sensors.CsvSensors.LiveMetrics
 import kotlin.math.min
 
 @Composable
-fun DashboardScreen() {
-    val context = LocalContext.current
-    val metricsFlow = remember(context) {
-        CsvSensors.metricsFlow(
-            context = context,
-            speed = 10.0,
-            loop = true,
-            userHeightCm = 170,
-            userWeightKg = 70
-        )
-    }
-    val metrics by metricsFlow.collectAsState(initial = LiveMetrics())
+fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
+    val metrics by viewModel.metrics.collectAsState()
 
     val steps = metrics.steps
     val goal = 10_000f
@@ -92,30 +80,30 @@ fun DashboardScreen() {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenHeader(title = "Home")
 
-            if (showHighHeartAlert) {
-                HeartRateAlert(
-                    heartRate = heartRate,
-                    onDismiss = {
-                        alertDismissed = true
-                        showHighHeartAlert = false
-                    }
-                )
-            }
-
             val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .navigationBarsPadding()
                     .padding(bottom = 72.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (showHighHeartAlert) {
+                    HeartRateAlert(
+                        heartRate = heartRate,
+                        onDismiss = {
+                            alertDismissed = true
+                            showHighHeartAlert = false
+                        }
+                    )
+                }
+
                 StatCard(
                     icon = {
-                        androidx.compose.material3.Icon(
+                        Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = "Heart Rate",
                             tint = Color(0xFFE53935)
@@ -126,16 +114,18 @@ fun DashboardScreen() {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text("EcoPoints", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 ecoPoints.toString(),
                                 style = MaterialTheme.typography.headlineMedium,
@@ -154,17 +144,17 @@ fun DashboardScreen() {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text("Today's View", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
 
                         StepsDonut(
                             steps = steps,
                             goal = goal,
-                            sizeDp = 240.dp,
-                            ringWidth = 20.dp,
+                            sizeDp = 190.dp,
+                            ringWidth = 16.dp,
                             trackColor = MaterialTheme.colorScheme.primaryContainer,
                             progressColor = MaterialTheme.colorScheme.primary
                         )
@@ -177,13 +167,13 @@ fun DashboardScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         StatCard(
-                            icon = { androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = "Steps") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.DirectionsWalk, contentDescription = "Steps") },
                             title = "Steps",
                             value = steps.toString(),
                             modifier = Modifier.weight(1f)
                         )
                         StatCard(
-                            icon = { androidx.compose.material3.Icon(Icons.Filled.Place, contentDescription = "Distance") },
+                            icon = { Icon(Icons.Filled.Place, contentDescription = "Distance") },
                             title = "Distance",
                             value = String.format("%.2f km", distanceKm),
                             modifier = Modifier.weight(1f)
@@ -194,13 +184,13 @@ fun DashboardScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         StatCard(
-                            icon = { androidx.compose.material3.Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Calories") },
+                            icon = { Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Calories") },
                             title = "Calories",
                             value = "$calories cal",
                             modifier = Modifier.weight(1f)
                         )
                         StatCard(
-                            icon = { androidx.compose.material3.Icon(Icons.Filled.AccessTime, contentDescription = "Active Time") },
+                            icon = { Icon(Icons.Filled.AccessTime, contentDescription = "Active Time") },
                             title = "Active Time",
                             value = "$activeMin min",
                             modifier = Modifier.weight(1f)
@@ -279,8 +269,8 @@ private fun StatCard(
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             }
         }
     }
@@ -295,12 +285,12 @@ private fun HeartRateAlert(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
