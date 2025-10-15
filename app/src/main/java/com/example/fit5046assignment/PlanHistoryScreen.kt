@@ -1,5 +1,6 @@
 package com.example.fit5046assignment
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,18 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,33 +28,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.fit5046assignment.components.ScreenHeader
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-import java.util.Calendar
-
-private data class DayPlan(
-    val dateMillis: Long,
-    var stepsGoal: Int,
-    val stepsActual: Int
-)
 
 @Composable
 fun PlanHistoryScreen() {
-    val currentMonday = remember { mondayOfWeek(System.currentTimeMillis()) }
-    val minMonday = remember { shiftWeek(currentMonday, -1) }
-    val maxMonday = remember { shiftWeek(currentMonday, +1) }
-    val startOfToday = remember { startOfTodayMillis() }
-
-    var monday by remember { mutableStateOf(currentMonday) }
-    var days by remember(monday) { mutableStateOf(generateWeek(monday)) }
-
-    var editing by remember { mutableStateOf<DayPlan?>(null) }
-    var tmpGoal by remember { mutableStateOf("") }
+    var showHistory by remember { mutableStateOf(false) }
+    var showPlan by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -68,168 +50,233 @@ fun PlanHistoryScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { monday = shiftWeek(monday, -1) },
-                        enabled = monday > minMonday
-                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Week") }
+                Text(
+                    text = "Plan & History",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
 
-                    Text(
-                        text = "${fmtRange(days.first().dateMillis)} — ${fmtRange(days.last().dateMillis)}",
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                PrimaryLargeButton(
+                    text = "Create / Manage Plan",
+                    onClick = { showPlan = true }
+                )
 
-                    IconButton(
-                        onClick = { monday = shiftWeek(monday, +1) },
-                        enabled = monday < maxMonday
-                    ) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Week") }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Card {
-                    Text(
-                        text = "Set a daily steps goal. Status is based only on steps.",
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(days) { day ->
-                        val canEdit = day.dateMillis >= startOfToday
-                        DayRow(
-                            day = day,
-                            canEdit = canEdit,
-                            onEdit = {
-                                editing = day
-                                tmpGoal = day.stepsGoal.toString()
-                            }
-                        )
-                    }
-                    item { Spacer(Modifier.height(8.dp)) }
-                }
+                PrimaryLargeButton(
+                    text = "View History",
+                    onClick = { showHistory = true }
+                )
             }
         }
+    }
 
-        if (editing != null) {
-            AlertDialog(
-                onDismissRequest = { editing = null },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val newGoal = tmpGoal.toIntOrNull()
-                        if (newGoal != null && newGoal > 0) editing!!.stepsGoal = newGoal
-                        editing = null
-                    }) { Text("Save") }
-                },
-                dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
-                title = { Text("Edit Steps Goal") },
-                text = {
-                    OutlinedTextField(
-                        value = tmpGoal,
-                        onValueChange = { tmpGoal = it },
-                        label = { Text("Steps goal") },
-                        singleLine = true
-                    )
-                }
-            )
-        }
+    if (showPlan) {
+        PlanDialog(onDismiss = { showPlan = false })
+    }
+
+    if (showHistory) {
+        HistoryDialog(onDismiss = { showHistory = false })
     }
 }
 
 @Composable
-private fun DayRow(day: DayPlan, canEdit: Boolean, onEdit: () -> Unit) {
-    val progress = (day.stepsActual.toFloat() / day.stepsGoal).coerceIn(0f, 1f)
-    val percent = (progress * 100).toInt()
-    val reached = percent >= 100
+private fun PrimaryLargeButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .width(240.dp)
+            .height(120.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+    }
+}
 
-    Card {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+@Composable
+private fun PlanDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text(
-                    text = "${fmtWeekday(day.dateMillis)}, ${fmtMd(day.dateMillis)}",
+                    text = "Create / Manage Plan",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "This section is under development. You will soon be able to create or edit walking plans.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun HistoryDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val entries = remember { loadHistoryRecords(context).take(5) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Past 5 Days Progress",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.weight(1f))
-                AssistChip(onClick = {}, label = { Text(if (reached) "Goal Reached" else "$percent%") })
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(entries) { entry ->
+                        HistoryCard(entry)
+                    }
+                }
             }
+        }
+    )
+}
 
-            Spacer(Modifier.height(10.dp))
+private data class HistoryEntry(
+    val label: String,
+    val distanceGoalKm: Double,
+    val distanceKm: Double
+)
 
+@Composable
+private fun HistoryCard(entry: HistoryEntry) {
+    val progress = (entry.distanceKm / entry.distanceGoalKm).coerceIn(0.0, 1.0)
+    val percent = (progress * 100).toInt()
+    val reached = percent >= 100
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        tonalElevation = 2.dp
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Steps", modifier = Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(10.dp)
+                Text(
+                    text = entry.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.width(8.dp))
-                Text("$percent%", fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.weight(1f))
+                Surface(
+                    color = if (reached) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    shape = MaterialTheme.shapes.small,
+                    tonalElevation = 1.dp
+                ) {
+                    Text(
+                        text = if (reached) "Goal Reached" else "$percent%",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (reached) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
             Text(
-                text = "${day.stepsActual} / ${day.stepsGoal}",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Distance",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onEdit, enabled = canEdit) { Text("Edit Goal") }
+            Spacer(modifier = Modifier.height(6.dp))
+
+            LinearProgressIndicator(
+                progress = { progress.toFloat() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = String.format(Locale.getDefault(), "%.2f km", entry.distanceKm),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = String.format(Locale.getDefault(), "/ %.2f km", entry.distanceGoalKm),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
 
-private fun startOfTodayMillis(): Long =
-    Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
-private fun mondayOfWeek(timeMillis: Long): Long {
-    val c = Calendar.getInstance().apply { timeInMillis = timeMillis; setHMSMZero() }
-    val dow = c.get(Calendar.DAY_OF_WEEK)
-    val delta = when (dow) {
-        Calendar.MONDAY -> 0
-        Calendar.SUNDAY -> -6
-        else -> Calendar.MONDAY - dow
-    }
-    c.add(Calendar.DAY_OF_MONTH, delta)
-    return c.timeInMillis
-}
-
-private fun shiftWeek(mondayMillis: Long, deltaWeeks: Int): Long =
-    Calendar.getInstance().apply { timeInMillis = mondayMillis; add(Calendar.DAY_OF_MONTH, deltaWeeks * 7) }.timeInMillis
-
-private fun Calendar.setHMSMZero() {
-    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-}
-
-private fun generateWeek(mondayMillis: Long): List<DayPlan> {
-    val actuals = listOf(9200, 11500, 7800, 12300, 8500, 2847, 6000)
-    val c = Calendar.getInstance().apply { timeInMillis = mondayMillis }
-    return (0 until 7).map { i ->
-        DayPlan(dateMillis = c.timeInMillis, stepsGoal = 10_000, stepsActual = actuals[i % actuals.size]).also {
-            c.add(Calendar.DAY_OF_MONTH, 1)
+private fun loadHistoryRecords(
+    context: Context,
+    assetName: String = "history.csv",
+    goalDistanceKm: Double = 5.0
+): List<HistoryEntry> {
+    return runCatching {
+        context.assets.open(assetName).use { input ->
+            BufferedReader(InputStreamReader(input)).useLines { lines ->
+                lines
+                    .drop(1)
+                    .mapNotNull { parseHistoryLine(it, goalDistanceKm) }
+                    .toList()
+            }
         }
-    }
+    }.getOrElse { emptyList() }
 }
 
-private fun fmtMd(millis: Long) = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(millis))
-private fun fmtWeekday(millis: Long) = SimpleDateFormat("EEE", Locale.getDefault()).format(Date(millis))
-private fun fmtRange(millis: Long) = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(millis))
+private fun parseHistoryLine(line: String, goalDistanceKm: Double): HistoryEntry? {
+    if (line.isBlank()) return null
+    val columns = line.split(',', ';', '\t')
+    if (columns.size < 3) return null
+
+    val dateRaw = columns[0].trim()
+    val distanceKm = columns[2].trim().toDoubleOrNull() ?: return null
+
+    val label = formatHistoryLabel(dateRaw)
+
+    return HistoryEntry(
+        label = label,
+        distanceGoalKm = goalDistanceKm,
+        distanceKm = distanceKm
+    )
+}
+
+private fun formatHistoryLabel(raw: String): String {
+    val parser = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    val formatter = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+    return runCatching {
+        val date = parser.parse(raw)
+        if (date != null) formatter.format(date) else raw
+    }.getOrElse { raw }
+}
+
