@@ -55,13 +55,15 @@ import kotlin.math.min
 fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
     val metrics by viewModel.metrics.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val ecoPoints by viewModel.ecoPoints.collectAsState()
+    val ecoBaseline by viewModel.ecoPointsBaseline.collectAsState()
+    val showTreePrompt by viewModel.showTreePrompt.collectAsState()
 
     val steps = metrics.steps
     val goal = 10_000f
     val distanceKm = metrics.distanceKm
     val heartRate = metrics.heartRate
-    val ecoPoints = (distanceKm * 120).toInt()
-    val ecoDeltaToday = (steps * 0.05).toInt()
+    val ecoDeltaToday = (ecoPoints - ecoBaseline).coerceAtLeast(0)
 
     var showHighHeartAlert by remember { mutableStateOf(false) }
     var alertDismissed by remember { mutableStateOf(false) }
@@ -113,6 +115,13 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
                     .padding(bottom = 72.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (showTreePrompt) {
+                    TreeReadyAlert(
+                        ecoPoints = ecoPoints,
+                        onDismiss = { viewModel.dismissTreePrompt() }
+                    )
+                }
+
                 if (showHighHeartAlert) {
                     HeartRateAlert(
                         heartRate = heartRate,
@@ -320,6 +329,50 @@ private fun HeartRateAlert(
             }
             TextButton(onClick = onDismiss) {
                 Text("Dismiss")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TreeReadyAlert(
+    ecoPoints: Int,
+    onDismiss: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Place,
+                contentDescription = "Tree reward available",
+                tint = Color(0xFF2E7D32)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "EcoPoints milestone reached",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color(0xFF1B5E20),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "You have more than 1000 EcoPoints. You can purchase a tree now!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF1B5E20)
+                )
+            }
+            TextButton(onClick = onDismiss) {
+                Text("Got it")
             }
         }
     }

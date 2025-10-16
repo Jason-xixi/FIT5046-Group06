@@ -3,6 +3,7 @@ package com.example.fit5046assignment
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import com.example.fit5046assignment.sensors.LiveMetrics
 import com.example.fit5046assignment.sensors.MetricsAccumulator
 import com.example.fit5046assignment.sensors.SensorRepository
@@ -18,16 +19,35 @@ import kotlinx.coroutines.launch
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = SensorRepository()
+    private val ecoPointsRepository = EcoPointsRepository(application)
     private val _metrics = MutableStateFlow(LiveMetrics())
     val metrics: StateFlow<LiveMetrics> = _metrics.asStateFlow()
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
+    private val _ecoPoints = MutableStateFlow(0)
+    val ecoPoints: StateFlow<Int> = _ecoPoints.asStateFlow()
+
+    private val _ecoPointsBaseline = MutableStateFlow(0)
+    val ecoPointsBaseline: StateFlow<Int> = _ecoPointsBaseline.asStateFlow()
+
+    private val _showTreePrompt = MutableStateFlow(false)
+    val showTreePrompt: StateFlow<Boolean> = _showTreePrompt.asStateFlow()
+
     private val streamOptions = SensorRepository.StreamOptions()
     private var timeline: List<TimelineEntry> = emptyList()
     private var currentIndex = 0
     private var playbackJob: Job? = null
+    private var baselineCaptured = false
+    private var treePromptAcknowledged = false
+    private var lastEcoDistanceKm = 0.0
+    private var ecoPointsAccumulator = 0.0
+
+    companion object {
+        private const val TREE_THRESHOLD = 1_000
+        private const val ECO_POINTS_PER_KM = 120.0
+    }
 
     init {
         val accumulator = MetricsAccumulator(heightCm = 170)
@@ -39,12 +59,31 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         timeline.firstOrNull()?.let { firstEntry ->
             _metrics.value = firstEntry.metrics
             currentIndex = 1.coerceAtMost(timeline.size)
+            lastEcoDistanceKm = firstEntry.metrics.distanceKm
+        }
+
+        viewModelScope.launch {
+            ecoPointsRepository.ensureSeed()
+            ecoPointsRepository.ecoPointsFlow().collect { points ->
+                if (!baselineCaptured) {
+                    _ecoPointsBaseline.value = points
+                    baselineCaptured = true
+                }
+                val previous = _ecoPoints.value
+                _ecoPoints.value = points
+                if (points < TREE_THRESHOLD) {
+                    treePromptAcknowledged = false
+                } else if (!treePromptAcknowledged && previous < TREE_THRESHOLD) {
+                    _showTreePrompt.value = true
+                }
+            }
         }
     }
 
     fun startSimulation() {
         if (_isPlaying.value || timeline.isEmpty()) return
         _isPlaying.value = true
+        lastEcoDistanceKm = _metrics.value.distanceKm
         playbackJob = viewModelScope.launch {
             var index = currentIndex.coerceAtMost((timeline.size - 1).coerceAtLeast(0))
             var finishedNaturally = false
@@ -66,6 +105,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     }
 
                     _metrics.value = entry.metrics
+                    handleEcoPointsProgress(entry.metrics)
                     currentIndex = index + 1
                     index = currentIndex
                 }
@@ -76,6 +116,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 if (finishedNaturally) {
                     currentIndex = 0
                     _isPlaying.value = false
+                    timeline.firstOrNull()?.metrics?.let {
+                        lastEcoDistanceKm = it.distanceKm
+                    }
                 }
             }
         }
@@ -86,5 +129,27 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         _isPlaying.value = false
         playbackJob?.cancel()
         playbackJob = null
+    }
+
+    fun dismissTreePrompt() {
+        treePromptAcknowledged = true
+        _showTreePrompt.value = false
+    }
+
+    private suspend fun handleEcoPointsProgress(metrics: LiveMetrics) {
+        val currentDistance = metrics.distanceKm
+        val deltaDistance = currentDistance - lastEcoDistanceKm
+        if (deltaDistance <= 0.0) {
+            lastEcoDistanceKm = currentDistance
+            ecoPointsAccumulator = 0.0
+            return
+        }
+        ecoPointsAccumulator += deltaDistance * ECO_POINTS_PER_KM
+        val wholePoints = ecoPointsAccumulator.toInt()
+        if (wholePoints > 0) {
+            ecoPointsRepository.adjustEcoPoints(wholePoints)
+            ecoPointsAccumulator -= wholePoints
+        }
+        lastEcoDistanceKm = currentDistance
     }
 }
