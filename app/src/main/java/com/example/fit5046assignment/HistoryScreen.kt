@@ -1,26 +1,41 @@
 package com.example.fit5046assignment
 
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fit5046assignment.components.ScreenHeader
+import com.github.mikephil.charting.charts.BarChart
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.data.BarData
+import com.github.mikephil.charting.data.BarDataSet
+import com.github.mikephil.charting.data.BarEntry
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import com.github.mikephil.charting.formatter.ValueFormatter
+import com.github.mikephil.charting.utils.ColorTemplate
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.text.SimpleDateFormat
@@ -30,45 +45,211 @@ import java.util.Locale
 fun HistoryScreen() {
     val context = LocalContext.current
     val entries = remember { loadHistoryRecords(context) }
+    var selectedIndex by remember(entries) { mutableStateOf((entries.size - 1).coerceAtLeast(0)) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenHeader(title = "History")
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item {
+            if (entries.isEmpty()) {
+                EmptyHistoryState()
+            } else {
+                val selectedEntry = entries.getOrNull(selectedIndex) ?: entries.last()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     Text(
-                        text = "Past 5 Days Progress",
+                        text = "Past 5 Days Overview",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                    DateSelector(
+                        entries = entries,
+                        selectedIndex = selectedIndex,
+                        onSelected = { selectedIndex = it }
+                    )
+                    HistoryChart(entry = selectedEntry)
+                    HistoryCard(entry = selectedEntry)
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
-                items(entries) { entry ->
-                    HistoryCard(entry)
-                }
-                item { Spacer(modifier = Modifier.height(32.dp)) }
             }
         }
     }
 }
 
+@Composable
+private fun EmptyHistoryState() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "No history yet",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Once you start tracking activity, your last five days will appear here.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 private data class HistoryEntry(
     val label: String,
-    val distanceGoalKm: Double,
-    val distanceKm: Double
+    val shortLabel: String,
+    val steps: Int,
+    val distanceKm: Double,
+    val caloriesBurned: Double,
+    val activeMinutes: Int,
+    val sleepHours: Double,
+    val timestampMs: Long
 )
 
 @Composable
-private fun HistoryCard(entry: HistoryEntry) {
-    val progress = (entry.distanceKm / entry.distanceGoalKm).coerceIn(0.0, 1.0)
-    val percent = (progress * 100).toInt()
-    val reached = percent >= 100
+private fun DateSelector(
+    entries: List<HistoryEntry>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit
+) {
+    val scrollState = rememberScrollState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        entries.forEachIndexed { index, entry ->
+            FilterChip(
+                selected = index == selectedIndex,
+                onClick = { onSelected(index) },
+                label = {
+                    Text(text = entry.shortLabel)
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            )
+        }
+    }
+}
 
+@Composable
+private fun HistoryChart(entry: HistoryEntry) {
+    val bars = remember(entry) { entry.metricBars() }
+    val labels = remember(bars) { bars.map { it.label } }
+    AndroidView(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+        factory = { context ->
+            BarChart(context).apply {
+                description.isEnabled = false
+                legend.isEnabled = false
+                axisRight.isEnabled = false
+                axisLeft.isEnabled = false
+                xAxis.position = XAxis.XAxisPosition.BOTTOM
+                xAxis.setDrawGridLines(false)
+                xAxis.granularity = 1f
+                axisLeft.axisMinimum = 0f
+                xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+                setScaleEnabled(false)
+                animateY(600)
+            }
+        },
+        update = { chart ->
+            val barEntries = bars.mapIndexed { index, bar ->
+                BarEntry(index.toFloat(), bar.normalizedValue, bar.displayValue)
+            }
+            val dataSet = BarDataSet(barEntries, entry.label).apply {
+                colors = ColorTemplate.COLORFUL_COLORS.toList()
+                valueTextSize = 12f
+                valueFormatter = object : ValueFormatter() {
+                    override fun getBarLabel(barEntry: BarEntry?): String {
+                        return barEntry?.data as? String ?: ""
+                    }
+                }
+            }
+            val barData = BarData(dataSet).apply {
+                barWidth = 0.6f
+            }
+            chart.data = barData
+            chart.xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+            chart.invalidate()
+        }
+    )
+}
+
+private data class MetricBar(
+    val label: String,
+    val normalizedValue: Float,
+    val displayValue: String
+)
+
+private fun HistoryEntry.metricBars(): List<MetricBar> {
+    data class MetricRaw(
+        val label: String,
+        val rawValue: Double,
+        val scale: Double,
+        val display: String
+    )
+
+    val metrics = listOf(
+        MetricRaw(
+            label = "Steps",
+            rawValue = steps.toDouble(),
+            scale = 1_000.0,
+            display = String.format(Locale.getDefault(), "%,d steps", steps)
+        ),
+        MetricRaw(
+            label = "Distance",
+            rawValue = distanceKm,
+            scale = 1.0,
+            display = String.format(Locale.getDefault(), "%.2f km", distanceKm)
+        ),
+        MetricRaw(
+            label = "Calories",
+            rawValue = caloriesBurned,
+            scale = 50.0,
+            display = String.format(Locale.getDefault(), "%.0f kcal", caloriesBurned)
+        ),
+        MetricRaw(
+            label = "Active",
+            rawValue = activeMinutes.toDouble(),
+            scale = 10.0,
+            display = String.format(Locale.getDefault(), "%d min", activeMinutes)
+        ),
+        MetricRaw(
+            label = "Sleep",
+            rawValue = sleepHours,
+            scale = 1.0,
+            display = String.format(Locale.getDefault(), "%.1f h", sleepHours)
+        )
+    )
+
+    val scaledValues = metrics.map { it.rawValue / it.scale }
+    val maxScaled = scaledValues.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+
+    return metrics.mapIndexed { index, metric ->
+        val normalized = (scaledValues[index] / maxScaled).coerceIn(0.0, 1.0).toFloat()
+        MetricBar(
+            label = metric.label,
+            normalizedValue = normalized,
+            displayValue = metric.display
+        )
+    }
+}
+
+@Composable
+private fun HistoryCard(entry: HistoryEntry) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.medium,
@@ -81,69 +262,96 @@ private fun HistoryCard(entry: HistoryEntry) {
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = if (reached) "Goal reached!" else "$percent% of daily distance goal",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            StatRow(
+                label = "Steps",
+                value = String.format(Locale.getDefault(), "%,d", entry.steps)
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { progress.toFloat() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
+            StatRow(
+                label = "Distance",
+                value = String.format(Locale.getDefault(), "%.2f km", entry.distanceKm)
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            val distanceLabel = String.format(Locale.getDefault(), "%.2f km", entry.distanceKm)
-            val goalLabel = String.format(Locale.getDefault(), "%.2f km", entry.distanceGoalKm)
-            Text(
-                text = "$distanceLabel / $goalLabel",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
+            StatRow(
+                label = "Calories burned",
+                value = String.format(Locale.getDefault(), "%.0f kcal", entry.caloriesBurned)
+            )
+            StatRow(
+                label = "Active minutes",
+                value = "${entry.activeMinutes} min"
+            )
+            StatRow(
+                label = "Sleep",
+                value = String.format(Locale.getDefault(), "%.1f h", entry.sleepHours)
             )
         }
     }
 }
 
+@Composable
+private fun StatRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+private val inputDateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).apply { isLenient = false }
+private val fullLabelFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+private val shortLabelFormat = SimpleDateFormat("MMM d", Locale.getDefault())
+
 private fun loadHistoryRecords(
     context: Context,
-    assetName: String = "History.csv",
-    goalDistanceKm: Double = 5.0
+    assetName: String = "History.csv"
 ): List<HistoryEntry> {
     return runCatching {
         context.assets.open(assetName).use { input ->
             BufferedReader(InputStreamReader(input)).useLines { lines ->
-                lines
+                val parsed = lines
                     .drop(1)
-                    .mapNotNull { parseHistoryLine(it, goalDistanceKm) }
-                    .take(5)
+                    .mapNotNull { parseHistoryLine(it) }
                     .toList()
+
+                parsed
+                    .sortedByDescending { it.timestampMs }
+                    .take(5)
+                    .sortedBy { it.timestampMs }
             }
         }
     }.getOrElse { emptyList() }
 }
 
-private fun parseHistoryLine(line: String, goalDistanceKm: Double): HistoryEntry? {
+private fun parseHistoryLine(line: String): HistoryEntry? {
     if (line.isBlank()) return null
     val columns = line.split(',', ';', '\t')
-    if (columns.size < 3) return null
+    if (columns.size < 6) return null
 
-    val dateRaw = columns[0].trim()
+    val date = inputDateFormat.parse(columns[0].trim()) ?: return null
+    val steps = columns[1].trim().toIntOrNull() ?: return null
     val distanceKm = columns[2].trim().toDoubleOrNull() ?: return null
-    val label = formatHistoryLabel(dateRaw)
+    val calories = columns[3].trim().toDoubleOrNull() ?: return null
+    val activeMinutes = columns[4].trim().toIntOrNull() ?: return null
+    val sleepHours = columns[5].trim().toDoubleOrNull() ?: return null
 
     return HistoryEntry(
-        label = label,
-        distanceGoalKm = goalDistanceKm,
-        distanceKm = distanceKm
+        label = fullLabelFormat.format(date),
+        shortLabel = shortLabelFormat.format(date),
+        steps = steps,
+        distanceKm = distanceKm,
+        caloriesBurned = calories,
+        activeMinutes = activeMinutes,
+        sleepHours = sleepHours,
+        timestampMs = date.time
     )
-}
-
-private fun formatHistoryLabel(raw: String): String {
-    val parser = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    val formatter = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-    return runCatching {
-        val date = parser.parse(raw)
-        if (date != null) formatter.format(date) else raw
-    }.getOrElse { raw }
 }
