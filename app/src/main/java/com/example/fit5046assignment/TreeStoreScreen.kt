@@ -53,7 +53,7 @@ import androidx.navigation.compose.rememberNavController
 
 
 @Composable
-fun TreeStoreScreen(trees: List<Tree>, wishListViewModel: WishListViewModel = WishListViewModel()) {
+fun TreeStoreScreen(trees: List<Tree>) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
 
