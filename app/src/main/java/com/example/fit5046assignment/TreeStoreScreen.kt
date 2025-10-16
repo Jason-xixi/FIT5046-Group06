@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.example.fit5046assignment.components.ScreenHeader
+import com.example.fit5046assignment.ui.components.ScreenHeader
 
 
 @Composable
