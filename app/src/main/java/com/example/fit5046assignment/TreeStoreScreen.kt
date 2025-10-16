@@ -52,12 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
+import com.example.fit5046assignment.data.User
 
 
 @Composable
-fun TreeStoreScreen(trees: List<Tree>) {
+fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
+    var ecoPoints by remember { mutableStateOf(currentUser?.ecoPoints ?:0) }
 
     val displayedTress = remember(searchQuery, favorites, trees) {
         val trimmedQuery = searchQuery.trim()
@@ -116,8 +118,13 @@ fun TreeStoreScreen(trees: List<Tree>) {
                         }
                     },
                     onPlant = { plantedTree ->
-                        //TODO: plant logic
-                        println("Planted: ${plantedTree.name}")
+                        if (ecoPoints >= 1000) {
+                            ecoPoints -= 1000
+                            println("Planted: ${plantedTree.name} successfully")
+                        } else {
+                            println("Insufficient ecoPoints")
+                        }
+
                     }
                 )
             }
