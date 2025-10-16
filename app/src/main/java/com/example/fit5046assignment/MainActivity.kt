@@ -27,8 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.example.fit5046assignment.ui.history.HistoryScreen
-import com.example.fit5046assignment.ui.plan.PlanScreen
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 import com.example.fit5046assignment.data.User
 

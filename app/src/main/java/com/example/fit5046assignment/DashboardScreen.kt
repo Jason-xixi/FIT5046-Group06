@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.fit5046assignment.ui.components.ScreenHeader
+import com.example.fit5046assignment.components.ScreenHeader
 import kotlin.math.min
 
 @Composable
