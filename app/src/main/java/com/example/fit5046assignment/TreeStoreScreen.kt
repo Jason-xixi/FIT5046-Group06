@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,12 +55,28 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun TreeStoreScreen(trees: List<Tree>, wishListViewModel: WishListViewModel = WishListViewModel()) {
     var searchQuery by remember { mutableStateOf("") }
+    var favorites by remember { mutableStateOf(setOf<String>()) }
 
-    val filteredTrees = trees.filter {
-        it.name.contains(searchQuery, ignoreCase = true) ||
-                it.location.contains(searchQuery, ignoreCase = true) ||
-                it.description.contains(searchQuery, ignoreCase = true)
+    val displayedTress = remember(searchQuery, favorites, trees) {
+        val trimmedQuery = searchQuery.trim()
+
+        val filteredTrees = trees.filter {
+            trimmedQuery.isEmpty() ||
+                    it.name.contains(searchQuery, ignoreCase = true) ||
+                    it.location.contains(searchQuery, ignoreCase = true) ||
+                    it.description.contains(searchQuery, ignoreCase = true)
+        }
+
+        filteredTrees.sortedByDescending { tree ->
+            tree.name in favorites
+        }
     }
+
+//    val filteredTrees = trees.filter {
+//        it.name.contains(searchQuery, ignoreCase = true) ||
+//                it.location.contains(searchQuery, ignoreCase = true) ||
+//                it.description.contains(searchQuery, ignoreCase = true)
+//    }
 
     Column(
         modifier = Modifier
@@ -90,10 +109,21 @@ fun TreeStoreScreen(trees: List<Tree>, wishListViewModel: WishListViewModel = Wi
 
         // LazyColumn
         LazyColumn(modifier = Modifier.padding(16.dp)) {
-            items(filteredTrees) { tree ->
-                TreeItem(tree) { selectedTree ->
-                    wishListViewModel.addToWishList(selectedTree)
-                }
+            items(displayedTress) { tree ->
+                val isFav = tree.name in favorites
+                TreeItem(
+                    tree = tree,
+                    isFavorite = isFav,
+                    onToggleFavorite = { toggled ->
+                        favorites = favorites.toMutableSet().apply {
+                            if (toggled) add(tree.name) else remove(tree.name)
+                        }
+                    },
+                    onPlant = { plantedTree ->
+                        //TODO: plant logic
+                        println("Planted: ${plantedTree.name}")
+                    }
+                )
             }
         }
     }
@@ -119,7 +149,12 @@ fun SearchBar(searchQuery: String, onSearchQueryChanged: (String) -> Unit) {
 }
 
 @Composable
-fun TreeItem(tree: Tree, onAddToWishList: (Tree) -> Unit) {
+fun TreeItem(
+    tree: Tree,
+    isFavorite: Boolean,
+    onToggleFavorite: (Boolean) -> Unit,
+    onPlant: (Tree) -> Unit
+){
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -132,16 +167,40 @@ fun TreeItem(tree: Tree, onAddToWishList: (Tree) -> Unit) {
                 .padding(16.dp)
                 .fillMaxWidth()
         ) {
-            // Image
-            Image(
-                painter = painterResource(id = tree.imageRes),
-                contentDescription = tree.name,
+            Box(
                 modifier = Modifier
                     .size(120.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .align(Alignment.CenterVertically),
-                contentScale = ContentScale.Crop
-            )
+            ) {
+                // Image
+                Image(
+                    painter = painterResource(id = tree.imageRes),
+                    contentDescription = tree.name,
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .align(Alignment.Center),
+                    contentScale = ContentScale.Crop
+                )
+
+                IconButton(
+                    onClick = { onToggleFavorite(!isFavorite) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xAAFFFFFF))
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite)
+                            androidx.compose.material.icons.Icons.Filled.Favorite
+                        else
+                            androidx.compose.material.icons.Icons.Filled.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Unfavorite" else "Favorite"
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -161,7 +220,7 @@ fun TreeItem(tree: Tree, onAddToWishList: (Tree) -> Unit) {
                         modifier = Modifier.align(Alignment.CenterVertically))
                     Spacer(modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { onAddToWishList(tree) },
+                        onClick = { onPlant(tree) },
                         modifier = Modifier.align(Alignment.Bottom),
                         shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
