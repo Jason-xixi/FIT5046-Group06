@@ -15,18 +15,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 import com.example.fit5046assignment.data.User
 
@@ -117,6 +120,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
     val navController = rememberNavController()
+    val planViewModel: PlanViewModel = viewModel()
 
     // List of destinations to be shown in the bottom bar
     val bottomBarDestinations = listOf(
@@ -152,12 +156,17 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
                 bottomBarDestinations.forEach { destination ->
                     // Since we are iterating through a list that we know has non-null icons and labels,
                     // we can use the non-null assertion operator (!!) for simplicity and clarity.
+                    val destinationPrefix = destination.route.substringBefore("/")
+                    val currentRoute = currentDestination?.route.orEmpty()
+                    val isSelected = currentRoute == destination.route ||
+                        currentRoute.startsWith("$destinationPrefix/")
+
                     NavigationBarItem(
                         icon = {
                             Icon(destination.icon!!, contentDescription = destination.label)
                         },
                         label = { Text(destination.label!!) },
-                        selected = currentDestination?.route == destination.route,
+                        selected = isSelected,
                         onClick = {
                             navController.navigate(destination.route) {
 
@@ -179,7 +188,33 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Destination.DASHBOARD.route) { DashboardScreen() }
-            composable(Destination.PLAN.route) { PlanScreen() }
+            composable(Destination.PLAN.route) {
+                PlanListScreen(
+                    navController = navController,
+                    planViewModel = planViewModel
+                )
+            }
+            composable(Destination.PLAN_CREATE.route) {
+                PlanCreateScreen(
+                    planViewModel = planViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = Destination.PLAN_DETAILS.route,
+                arguments = listOf(navArgument("planId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val planId = backStackEntry.arguments?.getString("planId")
+                if (planId == null) {
+                    navController.popBackStack()
+                } else {
+                    PlanDetailScreen(
+                        planId = planId,
+                        navController = navController,
+                        planViewModel = planViewModel
+                    )
+                }
+            }
             composable(Destination.HISTORY.route) { HistoryScreen() }
             composable(Destination.TREE.route) {
                 TreeStoreScreen(
