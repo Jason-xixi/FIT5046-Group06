@@ -13,51 +13,30 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.max
 
-/**
- * Utility object that loads CSV samples from assets and exposes them as time-aware flows.
- * It allows us to simulate live sensors (heart rate / steps) by replaying the dataset
- * with a configurable playback speed.
- */
-object CsvSensors {
+internal interface TimeStamped {
+    val timestampMs: Long
+}
 
-    /** Data class representing a time-stamped sample */
-    private interface TimeStamped {
-        val timestampMs: Long
-    }
+data class HeartRateSample(override val timestampMs: Long, val bpm: Int) : TimeStamped
+data class StepSample(override val timestampMs: Long, val steps: Int) : TimeStamped
 
-    data class HeartRateSample(override val timestampMs: Long, val bpm: Int) : TimeStamped
-    data class StepSample(override val timestampMs: Long, val steps: Int) : TimeStamped
+class SensorProvider(
+    private val heartFile: String = "heart_rate.csv",
+    private val stepsFile: String = "steps_tracker_dataset.csv"
+) {
 
-    data class LiveMetrics(
-        val steps: Int = 0,
-        val distanceKm: Double = 0.0,
-        val activeMinutes: Int = 0,
-        val heartRate: Int = 0,
-        val calories: Double = 0.0
-    )
-
-    data class TimelineEntry(val timestampMs: Long, val metrics: LiveMetrics)
-
-    /**
-     * Public entry point: returns a Flow producing live dashboard metrics computed from
-     * the heart-rate and step CSV sources.
-     */
     fun metricsFlow(
         context: Context,
-        speed: Double = 10.0,
-        loop: Boolean = true,
-        defaultIntervalMs: Long = 1_000L,
-        userHeightCm: Int? = null,
-        userWeightKg: Int? = null
+        speed: Double,
+        loop: Boolean,
+        defaultIntervalMs: Long,
+        accumulator: MetricsAccumulator
     ): Flow<LiveMetrics> = channelFlow {
-        val heartSamples = loadHeartRate(context, "heart_rate.csv", defaultIntervalMs)
-        val stepSamples = loadSteps(context, "steps_tracker_dataset.csv", defaultIntervalMs)
+        val heartSamples = loadHeartRate(context, heartFile, defaultIntervalMs)
+        val stepSamples = loadSteps(context, stepsFile, defaultIntervalMs)
         if (heartSamples.isEmpty() && stepSamples.isEmpty()) {
-            close()
-            return@channelFlow
+            close(); return@channelFlow
         }
-
-        val accumulator = MetricsAccumulator(userHeightCm, userWeightKg)
 
         val jobHr = launch {
             stream(heartSamples, speed, loop, defaultIntervalMs).collect { sample ->
@@ -71,21 +50,16 @@ object CsvSensors {
                 trySend(accumulator.snapshot())
             }
         }
-
-        awaitClose {
-            jobHr.cancel()
-            jobSteps.cancel()
-        }
+        awaitClose { jobHr.cancel(); jobSteps.cancel() }
     }
 
     fun metricsTimeline(
         context: Context,
-        defaultIntervalMs: Long = 1_000L,
-        userHeightCm: Int? = null,
-        userWeightKg: Int? = null
+        defaultIntervalMs: Long,
+        accumulator: MetricsAccumulator
     ): List<TimelineEntry> {
-        val heartSamples = loadHeartRate(context, "heart_rate.csv", defaultIntervalMs)
-        val stepSamples = loadSteps(context, "steps_tracker_dataset.csv", defaultIntervalMs)
+        val heartSamples = loadHeartRate(context, heartFile, defaultIntervalMs)
+        val stepSamples = loadSteps(context, stepsFile, defaultIntervalMs)
         if (heartSamples.isEmpty() && stepSamples.isEmpty()) return emptyList()
 
         val timestamps = (heartSamples.map { it.timestampMs } + stepSamples.map { it.timestampMs })
@@ -93,31 +67,22 @@ object CsvSensors {
             .sorted()
 
         val timeline = mutableListOf<TimelineEntry>()
-        val accumulator = MetricsAccumulator(userHeightCm, userWeightKg)
         var heartIndex = 0
         var stepIndex = 0
 
         for (ts in timestamps) {
             while (heartIndex < heartSamples.size && heartSamples[heartIndex].timestampMs <= ts) {
-                accumulator.onHeart(heartSamples[heartIndex])
-                heartIndex++
+                accumulator.onHeart(heartSamples[heartIndex]); heartIndex++
             }
             while (stepIndex < stepSamples.size && stepSamples[stepIndex].timestampMs <= ts) {
-                accumulator.onSteps(stepSamples[stepIndex])
-                stepIndex++
+                accumulator.onSteps(stepSamples[stepIndex]); stepIndex++
             }
             timeline += TimelineEntry(ts, accumulator.snapshot())
         }
         return timeline
     }
 
-    // region CSV loading -------------------------------------------------------------------------
-
-    private fun loadHeartRate(
-        context: Context,
-        fileName: String,
-        defaultIntervalMs: Long
-    ): List<HeartRateSample> {
+    private fun loadHeartRate(context: Context, fileName: String, defaultIntervalMs: Long): List<HeartRateSample> {
         val rows = readCsv(context, fileName)
         if (rows.isEmpty()) return emptyList()
 
@@ -137,11 +102,7 @@ object CsvSensors {
         }.sortedBy { it.timestampMs }
     }
 
-    private fun loadSteps(
-        context: Context,
-        fileName: String,
-        defaultIntervalMs: Long
-    ): List<StepSample> {
+    private fun loadSteps(context: Context, fileName: String, defaultIntervalMs: Long): List<StepSample> {
         val rows = readCsv(context, fileName)
         if (rows.isEmpty()) return emptyList()
 
@@ -175,11 +136,8 @@ object CsvSensors {
                 if (delta > 0) result += StepSample(ts, delta)
             }
         } else {
-            raw.forEach { (ts, delta) ->
-                if (delta > 0) result += StepSample(ts, delta)
-            }
+            raw.forEach { (ts, delta) -> if (delta > 0) result += StepSample(ts, delta) }
         }
-
         return result
     }
 
@@ -197,11 +155,7 @@ object CsvSensors {
     }
 
     private fun split(line: String): List<String> {
-        val candidates = listOf(
-            line.split(','),
-            line.split(';'),
-            line.split('\t')
-        )
+        val candidates = listOf(line.split(','), line.split(';'), line.split('\t'))
         val parts = candidates.maxByOrNull { it.size } ?: listOf(line)
         return parts.map { it.trim() }
     }
@@ -243,8 +197,6 @@ object CsvSensors {
         return 0L
     }
 
-    // endregion ----------------------------------------------------------------------------------
-
     private fun <T : TimeStamped> stream(
         samples: List<T>,
         speed: Double,
@@ -252,8 +204,7 @@ object CsvSensors {
         defaultIntervalMs: Long
     ): Flow<T> = channelFlow {
         if (samples.isEmpty()) {
-            close()
-            return@channelFlow
+            close(); return@channelFlow
         }
         val sorted = samples.sortedBy { it.timestampMs }
         var keepLooping = true
@@ -263,8 +214,7 @@ object CsvSensors {
                 trySend(current)
                 val nextTs = sorted.getOrNull(index + 1)?.timestampMs
                 val currentTs = current.timestampMs
-                val delta = ((nextTs ?: (currentTs + defaultIntervalMs)) - currentTs)
-                    .coerceAtLeast(1L)
+                val delta = ((nextTs ?: (currentTs + defaultIntervalMs)) - currentTs).coerceAtLeast(1L)
                 val delayMs = (delta / speed).coerceAtLeast(1.0).toLong()
                 delay(delayMs)
             }
@@ -272,54 +222,5 @@ object CsvSensors {
         }
         awaitClose { }
     }
-
-    private class MetricsAccumulator(
-        private val heightCm: Int?,
-        private val weightKg: Int?
-    ) {
-        private var latestHeartRate: Int = 0
-        private var totalSteps: Int = 0
-        private var activeMs: Long = 0L
-        private var lastTimestamp: Long? = null
-
-        fun onHeart(sample: HeartRateSample) {
-            latestHeartRate = sample.bpm
-            updateActive(sample.timestampMs, movement = false)
-        }
-
-        fun onSteps(sample: StepSample) {
-            totalSteps += sample.steps
-            updateActive(sample.timestampMs, movement = sample.steps > 0)
-        }
-
-        private fun updateActive(timestamp: Long, movement: Boolean) {
-            val previous = lastTimestamp
-            if (previous != null) {
-                val delta = timestamp - previous
-                if (delta > 0 && (movement || latestHeartRate >= 90)) {
-                    activeMs += delta
-                }
-            }
-            lastTimestamp = timestamp
-        }
-
-        fun snapshot(): LiveMetrics {
-            val stepLengthMeters = (heightCm?.let { it / 100.0 * 0.415 } ?: 0.78)
-            val distanceKm = totalSteps * stepLengthMeters / 1000.0
-            val calories = estimateCalories(totalSteps, weightKg)
-            val activeMinutes = (activeMs / 60_000L).toInt()
-            return LiveMetrics(
-                steps = totalSteps,
-                distanceKm = distanceKm,
-                activeMinutes = activeMinutes,
-                heartRate = latestHeartRate,
-                calories = calories
-            )
-        }
-
-        private fun estimateCalories(steps: Int, weightKg: Int?): Double {
-            val base = steps * 0.04
-            return weightKg?.let { base * (it / 70.0) } ?: base
-        }
-    }
 }
+

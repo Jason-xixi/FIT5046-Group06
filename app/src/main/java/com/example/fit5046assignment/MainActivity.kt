@@ -121,8 +121,8 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
     // List of destinations to be shown in the bottom bar
     val bottomBarDestinations = listOf(
         Destination.DASHBOARD,
-        Destination.PLANHISTORY,
-        Destination.TREE,
+        Destination.PLAN,
+        Destination.HISTORY,
         Destination.PROFILE
     )
 
@@ -179,14 +179,23 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             modifier = Modifier.padding(paddingValues)
         ) {
             composable(Destination.DASHBOARD.route) { DashboardScreen() }
-            composable(Destination.PLANHISTORY.route) { PlanHistoryScreen() }
-            composable(Destination.TREE.route) { TreeStoreScreen(trees = trees) }
+            composable(Destination.PLAN.route) { PlanScreen() }
+            composable(Destination.HISTORY.route) { HistoryScreen() }
+            composable(Destination.TREE.route) {
+                TreeStoreScreen(
+                    trees = trees,
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable(Destination.PROFILE.route) {
                 ProfilePreferencesScreen(
                     user = currentUser,
                     onSignOut = onSignOut,
                     onViewProfile = {
                         navController.navigate(Destination.PROFILE_DETAILS.route)
+                    },
+                    onOpenTreeStore = {
+                        navController.navigate(Destination.TREE.route)
                     }
                 )
             }
