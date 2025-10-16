@@ -105,7 +105,7 @@ fun Register(
                             Toast.makeText(context, "Passwords do not match.", Toast.LENGTH_SHORT).show()
                             return@ElevatedButton
                         }
-                        // 简单邮箱格式
+                        // Simple email format
                         val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$".toRegex()
                         if (!emailRegex.matches(email.trim())) {
                             Toast.makeText(context, "Invalid email format.", Toast.LENGTH_SHORT).show()
