@@ -185,7 +185,8 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             composable(Destination.HISTORY.route) { HistoryScreen() }
             composable(Destination.TREE.route) {
                 TreeStoreScreen(
-                    trees = trees
+                    trees = trees,
+                    currentUser = currentUser
                 )
             }
             composable(Destination.PROFILE.route) {

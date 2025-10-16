@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,13 +54,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import com.example.fit5046assignment.data.User
-
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
     var ecoPoints by remember { mutableStateOf(currentUser?.ecoPoints ?:0) }
+    var showSuccessMessage by remember { mutableStateOf<String?>(null) }
 
     val displayedTress = remember(searchQuery, favorites, trees) {
         val trimmedQuery = searchQuery.trim()
@@ -105,6 +108,15 @@ fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
         // Search Bar
         SearchBar(searchQuery) { searchQuery = it }
 
+        showSuccessMessage?.let { message ->
+            Text(
+                text = message,
+                color = if (message.startsWith("Success")) Color.Green else Color.Red,
+                modifier = Modifier.padding(16.dp),
+                fontSize = 16.sp
+            )
+        }
+
         // LazyColumn
         LazyColumn(modifier = Modifier.padding(16.dp)) {
             items(displayedTress) { tree ->
@@ -120,11 +132,14 @@ fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
                     onPlant = { plantedTree ->
                         if (ecoPoints >= 1000) {
                             ecoPoints -= 1000
-                            println("Planted: ${plantedTree.name} successfully")
+                            showSuccessMessage = "Successfully planted ${plantedTree.name}!"
                         } else {
-                            println("Insufficient ecoPoints")
+                            showSuccessMessage = "Insufficient Points"
                         }
-
+                        kotlinx.coroutines.GlobalScope.launch {
+                            delay(3000)
+                            showSuccessMessage = null
+                        }
                     }
                 )
             }
