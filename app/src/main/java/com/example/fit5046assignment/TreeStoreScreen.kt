@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,12 +73,6 @@ fun TreeStoreScreen(trees: List<Tree>) {
             tree.name in favorites
         }
     }
-
-//    val filteredTrees = trees.filter {
-//        it.name.contains(searchQuery, ignoreCase = true) ||
-//                it.location.contains(searchQuery, ignoreCase = true) ||
-//                it.description.contains(searchQuery, ignoreCase = true)
-//    }
 
     Column(
         modifier = Modifier
@@ -162,70 +158,67 @@ fun TreeItem(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-        ) {
-            Box(
+        Box() {
+            IconButton(
+                onClick = { onToggleFavorite(!isFavorite) },
                 modifier = Modifier
-                    .size(120.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
             ) {
-                // Image
+                Icon(
+                    modifier = Modifier.size(32.dp),
+                    imageVector = if (isFavorite)
+                        Icons.Filled.Favorite
+                    else
+                        Icons.Filled.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Unfavorite" else "Favorite",
+                    tint = if (isFavorite) Color.Red else Color.Black
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth()
+            ) {
+                    // Image
                 Image(
                     painter = painterResource(id = tree.imageRes),
                     contentDescription = tree.name,
                     modifier = Modifier
                         .size(120.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .align(Alignment.Center),
+                        .align(Alignment.CenterVertically),
                     contentScale = ContentScale.Crop
                 )
 
-                IconButton(
-                    onClick = { onToggleFavorite(!isFavorite) },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xAAFFFFFF))
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite)
-                            androidx.compose.material.icons.Icons.Filled.Favorite
-                        else
-                            androidx.compose.material.icons.Icons.Filled.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Unfavorite" else "Favorite"
-                    )
-                }
-            }
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = tree.name, style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = tree.location, style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = tree.description, style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(modifier = Modifier
-                    .padding(1.dp)
-                    .fillMaxWidth()
-                ){
-                    Text(text = "${tree.points} points",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.align(Alignment.CenterVertically))
-                    Spacer(modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = { onPlant(tree) },
-                        modifier = Modifier.align(Alignment.Bottom),
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = tree.name, style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = tree.location, style = MaterialTheme.typography.bodyLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = tree.description, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .padding(1.dp)
+                            .fillMaxWidth()
                     ) {
-                        Text("Plant")
+                        Text(
+                            text = "${tree.points} points",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        Button(
+                            onClick = { onPlant(tree) },
+                            modifier = Modifier.align(Alignment.Bottom),
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text("Plant")
+                        }
                     }
                 }
             }
