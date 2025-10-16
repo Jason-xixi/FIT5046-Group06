@@ -2,6 +2,7 @@ package com.example.fit5046assignment
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,53 +17,93 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.fit5046assignment.components.ScreenHeader
+import androidx.compose.ui.unit.sp
+import androidx.navigation.compose.rememberNavController
 
 
 @Composable
-fun TreeStoreScreen(
-    trees: List<Tree>,
-    onBack: () -> Unit
-) {
+fun TreeStoreScreen(trees: List<Tree>, wishListViewModel: WishListViewModel = WishListViewModel()) {
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredTrees = trees.filter {
+        it.name.contains(searchQuery, ignoreCase = true) ||
+                it.location.contains(searchQuery, ignoreCase = true) ||
+                it.description.contains(searchQuery, ignoreCase = true)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF9FAFB))
     ) {
-        ScreenHeader(title = "Tree Store", onBack = onBack)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.White,
+            shadowElevation = 1.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Tree Store",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF111827)
+                )
+            }
+        }
 
         // Search Bar
-        SearchBar()
+        SearchBar(searchQuery) { searchQuery = it }
 
         // LazyColumn
         LazyColumn(modifier = Modifier.padding(16.dp)) {
-            items(trees) { tree ->
-                TreeItem(tree)
+            items(filteredTrees) { tree ->
+                TreeItem(tree) { selectedTree ->
+                    wishListViewModel.addToWishList(selectedTree)
+                }
             }
         }
     }
 }
 
 @Composable
-fun SearchBar() {
+fun SearchBar(searchQuery: String, onSearchQueryChanged: (String) -> Unit) {
     OutlinedTextField(
-        value = "",
-        onValueChange = {},
+        value = searchQuery,
+        onValueChange = onSearchQueryChanged,
         label = { Text("Search") },
         modifier = Modifier
             .fillMaxWidth()
@@ -78,7 +119,7 @@ fun SearchBar() {
 }
 
 @Composable
-fun TreeItem(tree: Tree) {
+fun TreeItem(tree: Tree, onAddToWishList: (Tree) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -120,12 +161,12 @@ fun TreeItem(tree: Tree) {
                         modifier = Modifier.align(Alignment.CenterVertically))
                     Spacer(modifier = Modifier.weight(1f))
                     Button(
-                        onClick = { /* Handle button click */ },
+                        onClick = { onAddToWishList(tree) },
                         modifier = Modifier.align(Alignment.Bottom),
                         shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Text("Add to wish")
+                        Text("Plant")
                     }
                 }
             }

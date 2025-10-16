@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.fit5046assignment.Tree
+import com.example.fit5046assignment.TreeStoreScreen
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 import com.example.fit5046assignment.data.User
 
@@ -183,8 +185,7 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             composable(Destination.HISTORY.route) { HistoryScreen() }
             composable(Destination.TREE.route) {
                 TreeStoreScreen(
-                    trees = trees,
-                    onBack = { navController.popBackStack() }
+                    trees = trees
                 )
             }
             composable(Destination.PROFILE.route) {
