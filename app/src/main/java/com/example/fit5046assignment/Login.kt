@@ -56,6 +56,7 @@ import com.example.fit5046assignment.data.toFirestoreMap
 import com.example.fit5046assignment.data.userFromFirestore
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.Scope
 import com.google.android.gms.common.api.ApiException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
@@ -94,6 +95,7 @@ fun Login(
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(defaultWebClientId)
             .requestEmail()
+            .requestScopes(Scope("https://www.googleapis.com/auth/calendar.events"))
             .build()
         GoogleSignIn.getClient(context, gso)
     }
