@@ -8,6 +8,9 @@ data class LiveMetrics(
 
 data class TimelineEntry(val timestampMs: Long, val metrics: LiveMetrics)
 
+data class HeartRateSample(val timestampMs: Long, val bpm: Int)
+data class StepSample(val timestampMs: Long, val steps: Int)
+
 class MetricsAccumulator(
     private val heightCm: Int?
 ) {
@@ -31,4 +34,6 @@ class MetricsAccumulator(
             heartRate = latestHeartRate
         )
     }
+
+    fun freshCopy(): MetricsAccumulator = MetricsAccumulator(heightCm)
 }

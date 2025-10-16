@@ -8,13 +8,12 @@ import com.example.fit5046assignment.sensors.MetricsAccumulator
 import com.example.fit5046assignment.sensors.SensorRepository
 import com.example.fit5046assignment.sensors.TimelineEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlin.math.max
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -25,7 +24,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
-    private val timeline: List<TimelineEntry>
+    private val streamOptions = SensorRepository.StreamOptions()
+    private var timeline: List<TimelineEntry> = emptyList()
     private var currentIndex = 0
     private var playbackJob: Job? = null
 
@@ -33,20 +33,51 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val accumulator = MetricsAccumulator(heightCm = 170)
         timeline = repository.getTimeline(
             context = application,
-            options = SensorRepository.TimelineOptions(),
+            options = SensorRepository.TimelineOptions(defaultIntervalMs = streamOptions.defaultIntervalMs),
             accumulator = accumulator
         )
-        if (timeline.isNotEmpty()) {
-            _metrics.value = timeline.first().metrics
+        timeline.firstOrNull()?.let { firstEntry ->
+            _metrics.value = firstEntry.metrics
+            currentIndex = 1.coerceAtMost(timeline.size)
         }
     }
 
     fun startSimulation() {
         if (_isPlaying.value || timeline.isEmpty()) return
-        if (currentIndex >= timeline.size) currentIndex = 0
         _isPlaying.value = true
         playbackJob = viewModelScope.launch {
-            playFrom(currentIndex)
+            var index = currentIndex.coerceAtMost((timeline.size - 1).coerceAtLeast(0))
+            var finishedNaturally = false
+            try {
+                while (index < timeline.size) {
+                    val entry = timeline[index]
+                    val previousTimestamp = timeline.getOrNull((index - 1).coerceAtLeast(0))?.timestampMs
+                        ?: entry.timestampMs
+                    val delta = (entry.timestampMs - previousTimestamp).coerceAtLeast(1L)
+                    val delayMs = (delta / streamOptions.speed)
+                        .coerceAtLeast(1.0)
+                        .toLong()
+
+                    try {
+                        delay(delayMs)
+                    } catch (c: CancellationException) {
+                        currentIndex = index
+                        throw c
+                    }
+
+                    _metrics.value = entry.metrics
+                    currentIndex = index + 1
+                    index = currentIndex
+                }
+                finishedNaturally = true
+            } catch (_: CancellationException) {
+                // Paused or stopped; keep currentIndex for resume.
+            } finally {
+                if (finishedNaturally) {
+                    currentIndex = 0
+                    _isPlaying.value = false
+                }
+            }
         }
     }
 
@@ -54,48 +85,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         if (!_isPlaying.value) return
         _isPlaying.value = false
         playbackJob?.cancel()
-    }
-
-    private suspend fun playFrom(startIndex: Int) {
-        var index = startIndex
-        try {
-            while (index < timeline.size) {
-                if (!_isPlaying.value) {
-                    currentIndex = index
-                    break
-                }
-                val entry = timeline[index]
-                _metrics.value = entry.metrics
-
-                val next = timeline.getOrNull(index + 1)
-                if (next != null) {
-                    val delta = (next.timestampMs - entry.timestampMs).coerceAtLeast(1L)
-                    val steps = entry.metrics.steps
-                    val speed = when {
-                        steps >= 9_800 -> 0.5
-                        steps >= 9_000 -> 2.0
-                        else -> 10.0
-                    }
-                    var remaining = max(50L, (delta / speed).toLong())
-                    while (remaining > 0 && _isPlaying.value) {
-                        val slice = minOf(remaining, 100L)
-                        delay(slice)
-                        remaining -= slice
-                    }
-                    if (!_isPlaying.value) break
-                }
-
-                index++
-            }
-        } catch (_: CancellationException) {
-            // handled in finally
-        } finally {
-            currentIndex = index.coerceAtMost((timeline.size - 1).coerceAtLeast(0))
-            if (index >= timeline.size) {
-                _isPlaying.value = false
-                currentIndex = 0
-            }
-            playbackJob = null
-        }
+        playbackJob = null
     }
 }
