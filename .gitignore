@@ -40,3 +40,6 @@ captures/
 *.orig
 *.bak
 *.swp
+
+# Reference materials (not part of source control)
+reference\ file/
