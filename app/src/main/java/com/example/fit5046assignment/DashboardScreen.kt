@@ -17,15 +17,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,15 +54,14 @@ import kotlin.math.min
 @Composable
 fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
     val metrics by viewModel.metrics.collectAsState()
+    val isPlaying by viewModel.isPlaying.collectAsState()
 
     val steps = metrics.steps
     val goal = 10_000f
     val distanceKm = metrics.distanceKm
-    val calories = metrics.calories.toInt()
-    val activeMin = metrics.activeMinutes
     val heartRate = metrics.heartRate
-    val ecoPoints = (metrics.calories * 0.5).toInt()
-    val ecoDeltaToday = (metrics.calories * 0.1).toInt()
+    val ecoPoints = (distanceKm * 120).toInt()
+    val ecoDeltaToday = (steps * 0.05).toInt()
 
     var showHighHeartAlert by remember { mutableStateOf(false) }
     var alertDismissed by remember { mutableStateOf(false) }
@@ -79,6 +78,29 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenHeader(title = "Home")
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { viewModel.startSimulation() },
+                    enabled = !isPlaying,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Start")
+                }
+                OutlinedButton(
+                    onClick = { viewModel.pauseSimulation() },
+                    enabled = isPlaying,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Pause")
+                }
+            }
 
             val scrollState = rememberScrollState()
             Column(
@@ -176,23 +198,6 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
                             icon = { Icon(Icons.Filled.Place, contentDescription = "Distance") },
                             title = "Distance",
                             value = String.format("%.2f km", distanceKm),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        StatCard(
-                            icon = { Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Calories") },
-                            title = "Calories",
-                            value = "$calories cal",
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            icon = { Icon(Icons.Filled.AccessTime, contentDescription = "Active Time") },
-                            title = "Active Time",
-                            value = "$activeMin min",
                             modifier = Modifier.weight(1f)
                         )
                     }

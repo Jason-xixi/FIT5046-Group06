@@ -35,13 +35,16 @@ import com.example.fit5046assignment.components.ScreenHeader
 
 
 @Composable
-fun TreeStoreScreen(trees: List<Tree>) {
+fun TreeStoreScreen(
+    trees: List<Tree>,
+    onBack: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF9FAFB))
     ) {
-        ScreenHeader(title = "Tree Store")
+        ScreenHeader(title = "Tree Store", onBack = onBack)
 
         // Search Bar
         SearchBar()

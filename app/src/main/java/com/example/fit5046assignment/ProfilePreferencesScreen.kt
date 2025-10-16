@@ -24,15 +24,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.google.firebase.auth.FirebaseAuth
 import com.example.fit5046assignment.components.ScreenHeader
+import com.google.firebase.auth.FirebaseAuth
 import com.example.fit5046assignment.data.User
 
 @Composable
 fun ProfilePreferencesScreen(
     user: User?,
     onSignOut: () -> Unit,
-    onViewProfile: () -> Unit
+    onViewProfile: () -> Unit,
+    onOpenTreeStore: () -> Unit
 ) {
     var goalType by remember { mutableStateOf("steps") }
     var region by remember { mutableStateOf("north-america") }
@@ -211,11 +212,11 @@ fun ProfilePreferencesScreen(
 
             item {
                 MenuItemCard(
-                    icon = Icons.Default.Favorite,
-                    iconColor = Color(0xFFDC2626),
-                    iconBackground = Color(0xFFFEE2E2),
-                    title = "Wish List",
-                    onClick = {}
+                    icon = Icons.Default.Storefront,
+                    iconColor = Color(0xFF059669),
+                    iconBackground = Color(0xFFD1FAE5),
+                    title = "Tree Store",
+                    onClick = onOpenTreeStore
                 )
             }
 
