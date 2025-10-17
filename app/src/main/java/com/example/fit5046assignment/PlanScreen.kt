@@ -61,6 +61,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private const val DEFAULT_RUN_DURATION_MINUTES = 60L
+
 @Composable
 fun PlanCreateScreen(
     planViewModel: PlanViewModel = viewModel(),
@@ -70,14 +72,11 @@ fun PlanCreateScreen(
     val zoneId = remember { ZoneId.systemDefault() }
     val uiState = planViewModel.uiState
 
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var startTime by remember { mutableStateOf(LocalTime.now().withSecond(0).withNano(0)) }
     var showTimePicker by remember { mutableStateOf(false) }
-    var durationMinutesInput by remember { mutableStateOf("60") }
-    var reminderMinutesInput by remember { mutableStateOf("30") }
+    var distanceKmInput by remember { mutableStateOf("") }
 
     val colorScheme = MaterialTheme.colorScheme
 
@@ -170,18 +169,12 @@ fun PlanCreateScreen(
                 horizontalAlignment = Alignment.Start
             ) {
                 PlanFormSection(
-                    title = title,
-                    onTitleChange = { title = it },
-                    description = description,
-                    onDescriptionChange = { description = it },
                     selectedDate = selectedDate,
                     onSelectDate = { showDatePicker = true },
                     startTime = startTime,
                     onSelectTime = { showTimePicker = true },
-                    durationMinutes = durationMinutesInput,
-                    onDurationChange = { durationMinutesInput = it },
-                    reminderMinutes = reminderMinutesInput,
-                    onReminderChange = { reminderMinutesInput = it }
+                    distanceKm = distanceKmInput,
+                    onDistanceChange = { distanceKmInput = it }
                 )
 
                 if (account == null || credential == null || repository == null) {
@@ -200,22 +193,19 @@ fun PlanCreateScreen(
 
                 Button(
                     onClick = {
-                        val durationMinutes = durationMinutesInput.toLongOrNull()
-                        if (durationMinutes == null || durationMinutes <= 0) {
-                            planViewModel.showError("Enter a valid duration (minutes).")
+                        val distanceKm = distanceKmInput.toDoubleOrNull()
+                        if (distanceKm == null || distanceKm <= 0.0) {
+                            planViewModel.showError("Enter a valid distance (km).")
                             return@Button
                         }
 
-                        val reminderMinutes = reminderMinutesInput.toIntOrNull()
                         val start = ZonedDateTime.of(selectedDate, startTime, zoneId)
-                        val end = start.plusMinutes(durationMinutes)
+                        val end = start.plusMinutes(DEFAULT_RUN_DURATION_MINUTES)
 
                         val draft = PlanDraft(
-                            summary = title,
-                            description = description.ifBlank { null },
                             start = start,
                             end = end,
-                            reminderMinutes = reminderMinutes
+                            distanceKm = distanceKm
                         )
 
                         planViewModel.createPlan(draft)
@@ -261,18 +251,12 @@ fun PlanCreateScreen(
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 private fun PlanFormSection(
-    title: String,
-    onTitleChange: (String) -> Unit,
-    description: String,
-    onDescriptionChange: (String) -> Unit,
     selectedDate: LocalDate,
     onSelectDate: () -> Unit,
     startTime: LocalTime,
     onSelectTime: () -> Unit,
-    durationMinutes: String,
-    onDurationChange: (String) -> Unit,
-    reminderMinutes: String,
-    onReminderChange: (String) -> Unit
+    distanceKm: String,
+    onDistanceChange: (String) -> Unit
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d yyyy", Locale.getDefault()) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()) }
@@ -288,22 +272,6 @@ private fun PlanFormSection(
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        OutlinedTextField(
-            value = title,
-            onValueChange = onTitleChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Title") },
-            singleLine = true
-        )
-
-        OutlinedTextField(
-            value = description,
-            onValueChange = onDescriptionChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Description (optional)") },
-            minLines = 3
-        )
-
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             modifier = Modifier.fillMaxWidth()
@@ -349,22 +317,20 @@ private fun PlanFormSection(
                 }
 
                 OutlinedTextField(
-                    value = durationMinutes,
-                    onValueChange = onDurationChange,
+                    value = distanceKm,
+                    onValueChange = onDistanceChange,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Duration (minutes)") },
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = reminderMinutes,
-                    onValueChange = onReminderChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Reminder before (minutes, optional)") },
+                    label = { Text("Distance (km)") },
                     singleLine = true
                 )
             }
         }
+
+        Text(
+            text = "Plans default to a one-hour session. Adjust distance as needed.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -440,17 +406,15 @@ private fun PlanListItem(
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = formattedTime,
+                text = "Starts: $formattedTime",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            plan.description?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = String.format(Locale.getDefault(), "Distance: %.1f km", plan.distanceKm),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -501,12 +465,8 @@ fun PlanDetailScreen(
                     InfoRow(label = "Starts", value = dateFormatter.format(plan.start))
                     InfoRow(label = "Ends", value = dateFormatter.format(plan.end))
                     InfoRow(
-                        label = "Reminder",
-                        value = plan.reminderMinutes?.let { "Reminder $it minutes before" } ?: "No custom reminder"
-                    )
-                    InfoRow(
-                        label = "Description",
-                        value = plan.description ?: "None"
+                        label = "Distance",
+                        value = String.format(Locale.getDefault(), "%.1f km", plan.distanceKm)
                     )
                     plan.calendarLink?.takeIf { it.isNotBlank() }?.let {
                         InfoRow(label = "Calendar link", value = it)

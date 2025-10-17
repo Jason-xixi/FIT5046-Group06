@@ -8,12 +8,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.fit5046assignment.calendar.CalendarEventRequest
 import com.example.fit5046assignment.calendar.EventDateTime
 import com.example.fit5046assignment.calendar.GoogleCalendarRepository
-import com.example.fit5046assignment.calendar.ReminderOverride
-import com.example.fit5046assignment.calendar.Reminders
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 
 data class PlanUiState(
@@ -24,20 +23,17 @@ data class PlanUiState(
 )
 
 data class PlanDraft(
-    val summary: String,
-    val description: String?,
     val start: ZonedDateTime,
     val end: ZonedDateTime,
-    val reminderMinutes: Int?
+    val distanceKm: Double
 )
 
 data class PlannedEvent(
     val id: String,
     val summary: String,
-    val description: String?,
     val start: ZonedDateTime,
     val end: ZonedDateTime,
-    val reminderMinutes: Int?,
+    val distanceKm: Double,
     val calendarEventId: String?,
     val calendarLink: String?
 )
@@ -54,11 +50,20 @@ class PlanViewModel : ViewModel() {
     }
 
     fun createPlan(draft: PlanDraft) {
-        val normalizedSummary = draft.summary.ifBlank { "Walking Plan" }
+        val normalizedSummary = String.format(
+            Locale.getDefault(),
+            "Run %.1f km",
+            draft.distanceKm
+        )
+        val description = String.format(
+            Locale.getDefault(),
+            "Planned running distance: %.1f km",
+            draft.distanceKm
+        )
         val isoFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
         val request = CalendarEventRequest(
             summary = normalizedSummary,
-            description = draft.description,
+            description = description,
             start = EventDateTime(
                 dateTime = draft.start.toOffsetDateTime().format(isoFormatter),
                 timeZone = draft.start.zone.id
@@ -66,23 +71,16 @@ class PlanViewModel : ViewModel() {
             end = EventDateTime(
                 dateTime = draft.end.toOffsetDateTime().format(isoFormatter),
                 timeZone = draft.end.zone.id
-            ),
-            reminders = draft.reminderMinutes?.let {
-                Reminders(
-                    useDefault = false,
-                    overrides = listOf(ReminderOverride("popup", it))
-                )
-            }
+            )
         )
 
         val existingPlans = uiState.plans
         val plannedEvent = PlannedEvent(
             id = UUID.randomUUID().toString(),
             summary = normalizedSummary,
-            description = draft.description,
             start = draft.start,
             end = draft.end,
-            reminderMinutes = draft.reminderMinutes,
+            distanceKm = draft.distanceKm,
             calendarEventId = null,
             calendarLink = null
         )
