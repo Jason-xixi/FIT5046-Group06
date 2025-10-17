@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.dashboard.DashboardSnapshotRepository
 import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import com.example.fit5046assignment.sensors.LiveMetrics
 import com.example.fit5046assignment.sensors.MetricsAccumulator
@@ -21,6 +22,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val repository = SensorRepository()
     private val ecoPointsRepository = EcoPointsRepository(application)
+    private val snapshotRepository = DashboardSnapshotRepository(application)
     private val _metrics = MutableStateFlow(LiveMetrics())
     val metrics: StateFlow<LiveMetrics> = _metrics.asStateFlow()
 
@@ -80,7 +82,16 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         _ecoPointsBaseline.value = 0
 
         if (newUserId == null) {
+            _metrics.value = LiveMetrics()
+            lastEcoDistanceKm = 0.0
             return
+        }
+
+        viewModelScope.launch {
+            snapshotRepository.load(newUserId)?.let { stored ->
+                _metrics.value = stored
+                lastEcoDistanceKm = stored.distanceKm
+            }
         }
 
         ecoPointsJob = viewModelScope.launch {
@@ -173,5 +184,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             ecoPointsAccumulator -= wholePoints
         }
         lastEcoDistanceKm = currentDistance
+        snapshotRepository.save(userId, metrics)
     }
 }

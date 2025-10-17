@@ -4,18 +4,21 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.example.fit5046assignment.data.dashboard.DashboardSnapshotDao
+import com.example.fit5046assignment.data.dashboard.DashboardSnapshotEntity
 import com.example.fit5046assignment.data.plan.PlanDao
 import com.example.fit5046assignment.data.plan.PlanEntity
 
 @Database(
-    entities = [EcoPointsBalance::class, PlanEntity::class],
-    version = 2,
+    entities = [EcoPointsBalance::class, PlanEntity::class, DashboardSnapshotEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class EcoPointsDatabase : RoomDatabase() {
 
     abstract fun ecoPointsDao(): EcoPointsDao
     abstract fun planDao(): PlanDao
+    abstract fun dashboardSnapshotDao(): DashboardSnapshotDao
 
     companion object {
         @Volatile
