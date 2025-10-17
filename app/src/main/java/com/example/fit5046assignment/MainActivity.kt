@@ -98,6 +98,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     launchSingleTop = true
                                 }
+                            },
+                            onUserUpdated = { updatedUser ->
+                                currentUser = updatedUser
                             }
                         )
                     }
@@ -118,7 +121,12 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
+fun MainScreen(
+    trees: List<Tree>,
+    currentUser: User?,
+    onSignOut: () -> Unit,
+    onUserUpdated: (User) -> Unit
+) {
     val navController = rememberNavController()
     val planViewModel: PlanViewModel = viewModel()
 
@@ -237,7 +245,11 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             composable(Destination.PROFILE_DETAILS.route) {
                 ProfileDetailsScreen(
                     user = currentUser,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onUserUpdated = { updatedUser ->
+                        onUserUpdated(updatedUser)
+                        navController.popBackStack()
+                    }
                 )
             }
         }

@@ -2,9 +2,18 @@
 
 package com.example.fit5046assignment
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,13 +30,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.fit5046assignment.components.ScreenHeader
-import com.google.firebase.auth.FirebaseAuth
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.UserRepository
+import com.example.fit5046assignment.reminder.ReminderPreferences
+import com.example.fit5046assignment.reminder.ReminderScheduler
+import com.example.fit5046assignment.R
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProfilePreferencesScreen(
@@ -35,13 +54,157 @@ fun ProfilePreferencesScreen(
     onViewProfile: () -> Unit,
     onOpenTreeStore: () -> Unit
 ) {
-    var goalType by remember { mutableStateOf("steps") }
-    var region by remember { mutableStateOf("north-america") }
-    var reminderTime by remember { mutableStateOf("09:00") }
-    var notificationsEnabled by remember { mutableStateOf(true) }
+    var reminderTime by rememberSaveable { mutableStateOf(ReminderPreferences.DEFAULT_TIME) }
+    var notificationsEnabled by rememberSaveable { mutableStateOf(false) }
 
-    var showGoalTypeDropdown by remember { mutableStateOf(false) }
-    var showRegionDropdown by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val appContext = remember(context) { context.applicationContext }
+    val reminderPreferences = remember(appContext) { ReminderPreferences(appContext) }
+    val reminderScheduler = remember(appContext) { ReminderScheduler(appContext) }
+
+    var pendingReminderAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var onPermissionDenied by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (!isGranted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.reminder_permission_denied),
+                Toast.LENGTH_SHORT
+            ).show()
+            onPermissionDenied?.invoke()
+        } else {
+            pendingReminderAction?.invoke()
+        }
+        pendingReminderAction = null
+        onPermissionDenied = null
+    }
+
+    LaunchedEffect(Unit) {
+        reminderTime = reminderPreferences.getReminderTime()
+        notificationsEnabled = reminderPreferences.isReminderEnabled()
+        if (notificationsEnabled) {
+            val hasNotificationPermission =
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+
+            val canScheduleExactAlarm = reminderScheduler.canScheduleExactAlarms()
+
+            if (hasNotificationPermission && canScheduleExactAlarm) {
+                val (hour, minute) = reminderPreferences.getReminderTimeComponents()
+                reminderScheduler.scheduleReminder(
+                    hour,
+                    minute,
+                    appContext.getString(R.string.reminder_default_title),
+                    appContext.getString(R.string.reminder_default_message)
+                )
+            } else {
+                if (!hasNotificationPermission) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.reminder_permission_denied),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else if (!canScheduleExactAlarm) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.reminder_exact_alarm_required),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                notificationsEnabled = false
+                reminderPreferences.saveReminder(reminderTime, false)
+            }
+        }
+    }
+
+    fun scheduleReminderWithChecks(
+        enabled: Boolean,
+        time: String = reminderTime,
+        showToast: Boolean = true
+    ) {
+        if (!enabled) {
+            reminderScheduler.cancelReminder()
+            reminderPreferences.saveReminder(time, false)
+            notificationsEnabled = false
+            if (showToast) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.reminder_cancelled),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            return
+        }
+
+        val parsedTime = parseReminderTime(time)
+        if (parsedTime == null) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.reminder_time_invalid),
+                Toast.LENGTH_SHORT
+            ).show()
+            notificationsEnabled = false
+            reminderPreferences.saveReminder(reminderPreferences.getReminderTime(), false)
+            return
+        }
+
+        if (!reminderScheduler.canScheduleExactAlarms()) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.reminder_exact_alarm_required),
+                Toast.LENGTH_LONG
+            ).show()
+            reminderScheduler.requestExactAlarmPermission()
+            notificationsEnabled = false
+            reminderPreferences.saveReminder(time, false)
+            return
+        }
+
+        val (hour, minute) = parsedTime
+        val scheduleAction = {
+            reminderScheduler.scheduleReminder(
+                hour,
+                minute,
+                appContext.getString(R.string.reminder_default_title),
+                appContext.getString(R.string.reminder_default_message)
+            )
+            reminderPreferences.saveReminder(time, true)
+            notificationsEnabled = true
+            if (showToast) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.reminder_set, time),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        val hasNotificationPermission =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasNotificationPermission) {
+            scheduleAction()
+        } else {
+            pendingReminderAction = scheduleAction
+            onPermissionDenied = {
+                notificationsEnabled = false
+                reminderScheduler.cancelReminder()
+                reminderPreferences.saveReminder(time, false)
+            }
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -61,124 +224,6 @@ fun ProfilePreferencesScreen(
                 })
             }
 
-            // Activity Goal Type
-            item {
-                PreferenceCard {
-                    PreferenceItem(
-                        icon = Icons.Default.Flag,
-                        iconColor = Color(0xFF2563EB),
-                        iconBackground = Color(0xFFDBEAFE),
-                        title = "Activity Goal Type",
-                        subtitle = "Choose your primary fitness metric",
-                        trailing = {
-                            ExposedDropdownMenuBox(
-                                expanded = showGoalTypeDropdown,
-                                onExpandedChange = { showGoalTypeDropdown = it }
-                            ) {
-                                OutlinedTextField(
-                                    value = when (goalType) {
-                                        "steps" -> "Steps"
-                                        "distance" -> "Distance"
-                                        "calories" -> "Calories"
-                                        "active-time" -> "Active Time"
-                                        else -> "Steps"
-                                    },
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = showGoalTypeDropdown)
-                                    },
-                                    modifier = Modifier
-                                        .width(120.dp),
-                                    textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = showGoalTypeDropdown,
-                                    onDismissRequest = { showGoalTypeDropdown = false }
-                                ) {
-                                    listOf(
-                                        "steps" to "Steps",
-                                        "distance" to "Distance",
-                                        "calories" to "Calories",
-                                        "active-time" to "Active Time"
-                                    ).forEach { (value, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label, fontSize = 12.sp) },
-                                            onClick = {
-                                                goalType = value
-                                                showGoalTypeDropdown = false
-                                            }
-                                        )
-                                    }
-                                 }
-                            }
-                        }
-                    )
-                }
-            }
-
-            // Region
-            item {
-                PreferenceCard {
-                    PreferenceItem(
-                        icon = Icons.Default.LocationOn,
-                        iconColor = Color(0xFF059669),
-                        iconBackground = Color(0xFFD1FAE5),
-                        title = "Region",
-                        subtitle = "For relevant tree planting locations",
-                        trailing = {
-                            ExposedDropdownMenuBox(
-                                expanded = showRegionDropdown,
-                                onExpandedChange = { showRegionDropdown = it }
-                            ) {
-                                OutlinedTextField(
-                                    value = when (region) {
-                                        "north-america" -> "North America"
-                                        "europe" -> "Europe"
-                                        "asia" -> "Asia"
-                                        "south-america" -> "South America"
-                                        "africa" -> "Africa"
-                                        "oceania" -> "Oceania"
-                                        else -> "North America"
-                                    },
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = showRegionDropdown)
-                                    },
-                                    modifier = Modifier
-                                        .width(140.dp),
-                                    textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = showRegionDropdown,
-                                    onDismissRequest = { showRegionDropdown = false }
-                                ) {
-                                    listOf(
-                                        "north-america" to "North America",
-                                        "europe" to "Europe",
-                                        "asia" to "Asia",
-                                        "south-america" to "South America",
-                                        "africa" to "Africa",
-                                        "oceania" to "Oceania"
-                                    ).forEach { (value, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label, fontSize = 12.sp) },
-                                            onClick = {
-                                                region = value
-                                                showRegionDropdown = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-
             // Daily Reminder
             item {
                 PreferenceCard {
@@ -193,16 +238,70 @@ fun ProfilePreferencesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = reminderTime,
-                                    onValueChange = { reminderTime = it },
-                                    modifier = Modifier.width(80.dp),
-                                    textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
-                                    placeholder = { Text("09:00", fontSize = 12.sp) }
-                                )
+                                val timeFieldInteractionSource = remember { MutableInteractionSource() }
+                                val openTimePicker = {
+                                    val (hour, minute) = parseReminderTime(reminderTime) ?: (9 to 0)
+                                    TimePickerDialog(
+                                        context,
+                                        { _, selectedHour, selectedMinute ->
+                                            val newTime = "%02d:%02d".format(selectedHour, selectedMinute)
+                                            reminderTime = newTime
+                                            if (notificationsEnabled) {
+                                                scheduleReminderWithChecks(true, newTime, showToast = true)
+                                            }
+                                        },
+                                        hour,
+                                        minute,
+                                        true
+                                    ).show()
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(96.dp)
+                                        .clickable(
+                                            interactionSource = timeFieldInteractionSource,
+                                            indication = null
+                                        ) { openTimePicker() }
+                                ) {
+                                    OutlinedTextField(
+                                        value = reminderTime,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        enabled = false,
+                                        singleLine = true,
+                                        maxLines = 1,
+                                        interactionSource = timeFieldInteractionSource,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textStyle = LocalTextStyle.current.copy(fontSize = 12.sp),
+                                        placeholder = { Text("09:00", fontSize = 12.sp) },
+                                        trailingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.AccessTime,
+                                                contentDescription = "Select reminder time",
+                                                tint = Color(0xFF6B7280),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        colors = TextFieldDefaults.colors(
+                                            disabledTextColor = Color(0xFF111827),
+                                            disabledIndicatorColor = Color(0xFFD1D5DB),
+                                            disabledContainerColor = Color.Transparent,
+                                            disabledTrailingIconColor = Color(0xFF6B7280),
+                                            disabledPlaceholderColor = Color(0xFF6B7280)
+                                        )
+                                    )
+                                }
                                 Switch(
                                     checked = notificationsEnabled,
-                                    onCheckedChange = { notificationsEnabled = it }
+                                    onCheckedChange = {
+                                        notificationsEnabled = it
+                                        if (it) {
+                                            scheduleReminderWithChecks(true, reminderTime, showToast = true)
+                                            openTimePicker()
+                                        } else {
+                                            scheduleReminderWithChecks(false, reminderTime, showToast = true)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -222,47 +321,18 @@ fun ProfilePreferencesScreen(
 
             // Additional Menu Items（only keep Notifications + Sign out）
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MenuItemCard(
-                        icon = Icons.Default.Notifications,
-                        iconColor = Color(0xFF4F46E5),
-                        iconBackground = Color(0xFFE0E7FF),
-                        title = "Notifications",
-                        onClick = {}
-                    )
-                    MenuItemCard(
-                        icon = Icons.Default.Logout,
-                        iconColor = Color(0xFFDC2626),
-                        iconBackground = Color(0xFFFEE2E2),
-                        title = "Sign out",
-                        onClick = {
-                            FirebaseAuth.getInstance().signOut()
-                            onSignOut()
-                        }
-                    )
-                }
+                MenuItemCard(
+                    icon = Icons.Default.Logout,
+                    iconColor = Color(0xFFDC2626),
+                    iconBackground = Color(0xFFFEE2E2),
+                    title = "Sign out",
+                    onClick = {
+                        FirebaseAuth.getInstance().signOut()
+                        onSignOut()
+                    }
+                )
             }
 
-            // Save Button
-            item {
-                Button(
-                    onClick = {
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2563EB)
-                    )
-                ) {
-                    Text(
-                        text = "Save Preferences",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Spacer(modifier = Modifier.height(32.dp))
-            }
         }
     }
 
@@ -348,8 +418,80 @@ fun ProfileCard(user: User?, onClick: () -> Unit) {
 @Composable
 fun ProfileDetailsScreen(
     user: User?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onUserUpdated: (User) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var genderDropdownExpanded by remember { mutableStateOf(false) }
+
+    var name by rememberSaveable(user?.uid) { mutableStateOf(user?.name.orEmpty()) }
+    var nickname by rememberSaveable(user?.uid) { mutableStateOf(user?.nickname.orEmpty()) }
+    var gender by rememberSaveable(user?.uid) { mutableStateOf(user?.gender.orEmpty()) }
+    var age by rememberSaveable(user?.uid) { mutableStateOf(user?.age?.toString().orEmpty()) }
+    var height by rememberSaveable(user?.uid) { mutableStateOf(user?.height?.let { trimTrailingZeros(it) }.orEmpty()) }
+    var weight by rememberSaveable(user?.uid) { mutableStateOf(user?.weight?.let { trimTrailingZeros(it) }.orEmpty()) }
+
+    fun resetFieldsFromUser(source: User?) {
+        if (source == null) return
+        name = source.name
+        nickname = source.nickname.orEmpty()
+        gender = source.gender.orEmpty()
+        age = source.age?.toString().orEmpty()
+        height = source.height?.let { trimTrailingZeros(it) }.orEmpty()
+        weight = source.weight?.let { trimTrailingZeros(it) }.orEmpty()
+    }
+
+    LaunchedEffect(user) {
+        if (!isEditing && user != null) {
+            resetFieldsFromUser(user)
+        }
+    }
+
+    LaunchedEffect(isEditing) {
+        if (!isEditing) {
+            genderDropdownExpanded = false
+        }
+    }
+
+    fun handleSave() {
+        if (!isEditing || user == null) return
+        if (name.isBlank()) {
+            Toast.makeText(context, "Name cannot be empty.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val updatedUser = user.copy(
+            name = name.trim(),
+            nickname = nickname.trim().ifBlank { null },
+            gender = gender.ifBlank { null },
+            age = age.toIntOrNull(),
+            height = height.toDoubleOrNull(),
+            weight = weight.toDoubleOrNull()
+        )
+        isSaving = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                UserRepository.updateUserProfile(updatedUser)
+            }
+            isSaving = false
+            result.onSuccess {
+                Toast.makeText(context, "Profile updated.", Toast.LENGTH_SHORT).show()
+                onUserUpdated(updatedUser)
+                resetFieldsFromUser(updatedUser)
+                isEditing = false
+            }.onFailure { error ->
+                Toast.makeText(
+                    context,
+                    error.localizedMessage ?: "Failed to update profile.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -357,14 +499,9 @@ fun ProfileDetailsScreen(
             .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Back"
-                )
+                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back")
             }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -373,6 +510,34 @@ fun ProfileDetailsScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF111827)
             )
+            Spacer(modifier = Modifier.weight(1f))
+            if (user != null) {
+                TextButton(onClick = {
+                    if (isEditing) {
+                        resetFieldsFromUser(user)
+                        isEditing = false
+                    } else {
+                        resetFieldsFromUser(user)
+                        isEditing = true
+                    }
+                }) {
+                    Text(if (isEditing) "Cancel" else "Edit")
+                }
+                TextButton(
+                    onClick = { handleSave() },
+                    enabled = isEditing && !isSaving
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text("Save")
+                    }
+                }
+            }
         }
 
         if (user == null) {
@@ -400,49 +565,147 @@ fun ProfileDetailsScreen(
                     )
                 }
             }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+            return
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data("https://images.unsplash.com/photo-1640960543409-dbe56ccc30e2?w=200")
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = "Profile Avatar",
-                            modifier = Modifier
-                                .size(72.dp)
-                                .clip(RoundedCornerShape(16.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                        Column {
-                            Text(
-                                text = user.nickname?.takeIf { it.isNotBlank() } ?: user.name ?: "EcoWalker",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF111827)
-                            )
-                            Text(
-                                text = user.email ?: "ID: eco_walker_2024",
-                                fontSize = 14.sp,
-                                color = Color(0xFF6B7280)
-                            )
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data("https://images.unsplash.com/photo-1640960543409-dbe56ccc30e2?w=200")
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Profile Avatar",
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Column {
+                        val headerName = if (isEditing) {
+                            nickname.takeIf { it.isNotBlank() } ?: name.ifBlank { "EcoWalker" }
+                        } else {
+                            user.nickname?.takeIf { it.isNotBlank() } ?: user.name
                         }
+                        Text(
+                            text = headerName ?: "EcoWalker",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF111827)
+                        )
+                        Text(
+                            text = user.email,
+                            fontSize = 14.sp,
+                            color = Color(0xFF6B7280)
+                        )
                     }
+                }
 
-                    Divider(color = Color(0xFFF3F4F6))
+                Divider(color = Color(0xFFF3F4F6))
 
+                if (isEditing) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Name*") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !isSaving
+                        )
+                        OutlinedTextField(
+                            value = user.email,
+                            onValueChange = {},
+                            label = { Text("Email") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = false
+                        )
+                        OutlinedTextField(
+                            value = nickname,
+                            onValueChange = { nickname = it },
+                            label = { Text("Nickname") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !isSaving
+                        )
+                        ExposedDropdownMenuBox(
+                            expanded = genderDropdownExpanded,
+                            onExpandedChange = { genderDropdownExpanded = it }
+                        ) {
+                            OutlinedTextField(
+                                value = gender.ifBlank { "Select gender" },
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Gender") },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth(),
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderDropdownExpanded)
+                                },
+                                enabled = !isSaving
+                            )
+                            ExposedDropdownMenu(
+                                expanded = genderDropdownExpanded,
+                                onDismissRequest = { genderDropdownExpanded = false }
+                            ) {
+                                listOf("Male", "Female", "Other", "Prefer not to say").forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            gender = option
+                                            genderDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Clear selection") },
+                                    onClick = {
+                                        gender = ""
+                                        genderDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = age,
+                            onValueChange = { input -> if (input.all { it.isDigit() }) age = input },
+                            label = { Text("Age") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            enabled = !isSaving
+                        )
+                        OutlinedTextField(
+                            value = height,
+                            onValueChange = { height = it.filterValidDecimal() },
+                            label = { Text("Height (cm)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            enabled = !isSaving
+                        )
+                        OutlinedTextField(
+                            value = weight,
+                            onValueChange = { weight = it.filterValidDecimal() },
+                            label = { Text("Weight (kg)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            enabled = !isSaving
+                        )
+                    }
+                } else {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ProfileDetailRow(label = "Name", value = user.name)
                         ProfileDetailRow(label = "Email", value = user.email)
@@ -483,6 +746,30 @@ private fun ProfileDetailRow(label: String, value: String?) {
 
 private fun trimTrailingZeros(number: Double): String =
     if (number % 1.0 == 0.0) number.toInt().toString() else number.toString()
+
+private fun parseReminderTime(value: String): Pair<Int, Int>? {
+    val parts = value.trim().split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour to minute
+}
+
+private fun String.filterValidDecimal(): String {
+    var dotSeen = false
+    val builder = StringBuilder()
+    for (char in this) {
+        when {
+            char.isDigit() -> builder.append(char)
+            char == '.' && !dotSeen -> {
+                builder.append(char)
+                dotSeen = true
+            }
+        }
+    }
+    return builder.toString()
+}
 
 @Composable
 fun PreferenceCard(content: @Composable () -> Unit) {
