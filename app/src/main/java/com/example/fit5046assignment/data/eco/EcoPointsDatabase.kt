@@ -8,10 +8,12 @@ import com.example.fit5046assignment.data.dashboard.DashboardSnapshotDao
 import com.example.fit5046assignment.data.dashboard.DashboardSnapshotEntity
 import com.example.fit5046assignment.data.plan.PlanDao
 import com.example.fit5046assignment.data.plan.PlanEntity
+import com.example.fit5046assignment.data.plant.PlantedTreeDao
+import com.example.fit5046assignment.data.plant.PlantedTreeEntity
 
 @Database(
-    entities = [EcoPointsBalance::class, PlanEntity::class, DashboardSnapshotEntity::class],
-    version = 3,
+    entities = [EcoPointsBalance::class, PlanEntity::class, DashboardSnapshotEntity::class, PlantedTreeEntity::class],
+    version = 4,
     exportSchema = false
 )
 abstract class EcoPointsDatabase : RoomDatabase() {
@@ -19,6 +21,7 @@ abstract class EcoPointsDatabase : RoomDatabase() {
     abstract fun ecoPointsDao(): EcoPointsDao
     abstract fun planDao(): PlanDao
     abstract fun dashboardSnapshotDao(): DashboardSnapshotDao
+    abstract fun plantedTreeDao(): PlantedTreeDao
 
     companion object {
         @Volatile

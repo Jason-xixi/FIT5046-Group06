@@ -19,13 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.fit5046assignment.components.ScreenHeader
+import com.example.fit5046assignment.data.plant.PlantedTreeRecord
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
 fun MyTreesScreen(
-    records: List<PlantRecord>,
+    records: List<PlantedTreeRecord>,
     onBack: () -> Unit
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -35,25 +36,7 @@ fun MyTreesScreen(
             ScreenHeader(title = "My Trees", onBack = onBack)
 
             if (records.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "No trees planted yet.",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "Visit the Tree Store to plant your first tree.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+                EmptyState()
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -62,7 +45,7 @@ fun MyTreesScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(records.reversed()) { record ->
+                    items(records) { record ->
                         TreeRecordCard(record = record)
                     }
                 }
@@ -72,7 +55,30 @@ fun MyTreesScreen(
 }
 
 @Composable
-private fun TreeRecordCard(record: PlantRecord) {
+private fun EmptyState() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "No trees planted yet.",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = "Visit the Tree Store to plant your first tree.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun TreeRecordCard(record: PlantedTreeRecord) {
     val formatter = rememberDateFormatter()
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -85,7 +91,7 @@ private fun TreeRecordCard(record: PlantRecord) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "Planted on ${formatter.format(Date(record.timestamp))}",
+                text = "Planted on ${formatter.format(Date(record.plantedAt))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)

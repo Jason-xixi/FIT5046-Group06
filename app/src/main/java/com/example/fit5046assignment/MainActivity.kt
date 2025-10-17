@@ -16,6 +16,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,8 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -35,7 +36,6 @@ import androidx.navigation.navArgument
 import com.example.fit5046assignment.data.User
 import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,6 +113,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+
     private fun getSampleTrees(): List<Tree> = listOf(
         Tree("Gum Tree", "BULLEEN", "Evergreen, Native, Tall", 1000, R.drawable.gum_tree),
         Tree("Maple Tree", "DONCASTER", "Deciduous, Ornamental, Autumn", 1000, R.drawable.maple_tree),
@@ -134,11 +136,12 @@ fun MainScreen(
     val planViewModel: PlanViewModel = viewModel()
     val dashboardViewModel: DashboardViewModel = viewModel()
     val plantRecordViewModel: PlantRecordViewModel = viewModel()
+    val appContext = LocalContext.current.applicationContext
 
     LaunchedEffect(currentUser?.uid) {
         planViewModel.onUserChanged(currentUser)
         dashboardViewModel.onUserChanged(currentUser)
-    }
+        plantRecordViewModel.onUserChanged(currentUser)}
 
     val bottomBarDestinations = listOf(
         Destination.DASHBOARD,
@@ -264,8 +267,9 @@ fun MainScreen(
                 )
             }
             composable(Destination.MY_TREES.route) {
+                val records by plantRecordViewModel.records.collectAsState()
                 MyTreesScreen(
-                    records = plantRecordViewModel.records,
+                    records = records,
                     onBack = { navController.popBackStack() }
                 )
             }
