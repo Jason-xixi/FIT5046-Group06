@@ -232,7 +232,6 @@ fun ProfilePreferencesScreen(
                         iconColor = Color(0xFFEA580C),
                         iconBackground = Color(0xFFFED7AA),
                         title = "Daily Reminder",
-                        subtitle = "Get motivated to start walking",
                         trailing = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -786,7 +785,7 @@ fun PreferenceItem(
     iconColor: Color,
     iconBackground: Color,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     trailing: @Composable () -> Unit
 ) {
     Row(
@@ -816,11 +815,13 @@ fun PreferenceItem(
                 fontWeight = FontWeight.Medium,
                 color = Color(0xFF111827)
             )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = Color(0xFF6B7280)
-            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = Color(0xFF6B7280)
+                )
+            }
         }
         trailing()
     }

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">181426407805-8fldsc611afl57u3doe7f4349s6p15bo.apps.googleusercontent.com</string>
     <string name="reminder_default_title">Daily Reminder</string>
-    <string name="reminder_default_message">Time to complete your scheduled activity.</string>
+    <string name="reminder_default_message">Time for your Echo Walk—stretch your legs and earn more trees!</string>
     <string name="reminder_time_invalid">Please choose a valid reminder time (HH:MM).</string>
     <string name="reminder_set">Reminder set for %1$s.</string>
     <string name="reminder_cancelled">Reminder cancelled.</string>
