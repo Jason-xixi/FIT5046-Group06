@@ -362,7 +362,10 @@ fun Login(
             ElevatedButton(
                 onClick = {
                     emailMenuExpanded = false
-                    googleLauncher.launch(googleSignInClient.signInIntent)
+                    scope.launch {
+                        runCatching { googleSignInClient.signOut().await() }
+                        googleLauncher.launch(googleSignInClient.signInIntent)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp, start = 50.dp, end = 50.dp))
             {
