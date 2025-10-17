@@ -108,9 +108,11 @@ class MainActivity : ComponentActivity() {
     // sample data
     private fun getSampleTrees(): List<Tree> {
         return listOf(
-            Tree("Gum Tree", "Location A", "Description", 1000, R.drawable.gum_tree),
-            Tree("Maple Tree", "Location B", "Description", 1000, R.drawable.maple_tree),
-            Tree("Callery Pear", "Location C", "Description", 1000, R.drawable.callery_pear)
+            Tree("Gum Tree", "BULLEEN", "Evergreen, Native, Tall", 1000, R.drawable.gum_tree),
+            Tree("Maple Tree", "DONCASTER", "Deciduous, Ornamental, Autumn", 1000, R.drawable.maple_tree),
+            Tree("Callery Pear", "TEMPLESTOWE", "Deciduous, Flower, White", 1000, R.drawable.callery_pear),
+            Tree("Golden Wattle", "DONCASTER EAST", "Flower，Golden, Fragrant", 1000, R.drawable.golden_wattle),
+            Tree("Jacaranda", "TEMPLESTOWE", "Flower，Purple, Ornamental", 1000, R.drawable.jacaranda),
         )
     }
 }
