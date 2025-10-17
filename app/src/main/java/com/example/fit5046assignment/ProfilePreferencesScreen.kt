@@ -46,6 +46,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun ProfilePreferencesScreen(
@@ -62,6 +63,7 @@ fun ProfilePreferencesScreen(
     val appContext = remember(context) { context.applicationContext }
     val reminderPreferences = remember(appContext) { ReminderPreferences(appContext) }
     val reminderScheduler = remember(appContext) { ReminderScheduler(appContext) }
+    val ecoPointsViewModel: EcoPointsViewModel = viewModel()
 
     var pendingReminderAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var onPermissionDenied by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -81,6 +83,27 @@ fun ProfilePreferencesScreen(
         }
         pendingReminderAction = null
         onPermissionDenied = null
+    }
+
+    LaunchedEffect(ecoPointsViewModel) {
+        ecoPointsViewModel.events.collect { event ->
+            when (event) {
+                is EcoPointsViewModel.EcoPointsEvent.Success -> {
+                    Toast.makeText(
+                        context,
+                        "EcoPoints updated to ${event.points}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is EcoPointsViewModel.EcoPointsEvent.Error -> {
+                    Toast.makeText(
+                        context,
+                        "Failed to update EcoPoints",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -325,6 +348,26 @@ fun ProfilePreferencesScreen(
                     iconBackground = Color(0xFFDBEAFE),
                     title = "My Trees",
                     onClick = onOpenMyTrees
+                )
+            }
+            item {
+                MenuItemCard(
+                    icon = Icons.Default.Star,
+                    iconColor = Color(0xFFF59E0B),
+                    iconBackground = Color(0xFFFDE68A),
+                    title = "Set EcoPoints to 999",
+                    onClick = {
+                        val userId = user?.uid
+                        if (userId.isNullOrBlank()) {
+                            Toast.makeText(
+                                context,
+                                "Please sign in to update EcoPoints",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            ecoPointsViewModel.setEcoPoints(userId, 999)
+                        }
+                    }
                 )
             }
 
