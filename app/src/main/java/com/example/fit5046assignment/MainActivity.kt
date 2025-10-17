@@ -269,7 +269,10 @@ fun MainScreen(
                 val records by plantRecordViewModel.records.collectAsState()
                 MyTreesScreen(
                     records = records,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onDeleteRecord = { recordId ->
+                        plantRecordViewModel.deleteRecord(recordId)
+                    }
                 )
             }
         }

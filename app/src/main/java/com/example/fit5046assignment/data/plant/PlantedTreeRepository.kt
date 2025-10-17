@@ -40,4 +40,8 @@ class PlantedTreeRepository(context: Context) {
             )
         )
     }
+
+    suspend fun deleteRecord(userId: String, recordId: Long) = withContext(Dispatchers.IO) {
+        dao.deleteRecord(recordId, userId)
+    }
 }

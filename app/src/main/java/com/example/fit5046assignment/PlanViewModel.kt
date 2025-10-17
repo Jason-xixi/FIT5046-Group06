@@ -186,4 +186,11 @@ class PlanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun getPlan(planId: String): PlannedEvent? =
         uiState.plans.find { it.id == planId }
+
+    fun deletePlan(planId: String) {
+        val userId = currentUserId ?: return
+        viewModelScope.launch {
+            planRepository.deletePlan(userId, planId)
+        }
+    }
 }

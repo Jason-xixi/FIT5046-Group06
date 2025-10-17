@@ -15,6 +15,9 @@ interface PlantedTreeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: PlantedTreeEntity)
 
+    @Query("DELETE FROM planted_trees WHERE id = :recordId AND userId = :userId")
+    suspend fun deleteRecord(recordId: Long, userId: String)
+
     @Query("DELETE FROM planted_trees WHERE userId = :userId")
     suspend fun clearForUser(userId: String)
 }

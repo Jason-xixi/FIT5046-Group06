@@ -19,6 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +30,8 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -340,6 +345,7 @@ fun PlanListScreen(
 ) {
     val uiState = planViewModel.uiState
     val plans = uiState.plans
+    var planPendingDelete by remember { mutableStateOf<PlannedEvent?>(null) }
     val listDateFormatter = remember {
         DateTimeFormatter.ofPattern("MMM d yyyy, HH:mm", Locale.getDefault())
     }
@@ -371,14 +377,38 @@ fun PlanListScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(plans) { plan ->
+                    items(plans, key = { it.id }) { plan ->
                         PlanListItem(
                             plan = plan,
                             formattedTime = listDateFormatter.format(plan.start),
-                            onClick = { navController.navigate(planDetailsRoute(plan.id)) }
+                            onClick = { navController.navigate(planDetailsRoute(plan.id)) },
+                            onDelete = { planPendingDelete = plan }
                         )
                     }
                 }
+            }
+
+            planPendingDelete?.let { pending ->
+                AlertDialog(
+                    onDismissRequest = { planPendingDelete = null },
+                    title = { Text("Delete plan") },
+                    text = { Text("Are you sure you want to delete \"${pending.summary}\"?") },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                planViewModel.deletePlan(pending.id)
+                                planPendingDelete = null
+                            }
+                        ) {
+                            Text("Delete")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { planPendingDelete = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
         }
     }
@@ -388,32 +418,47 @@ fun PlanListScreen(
 private fun PlanListItem(
     plan: PlannedEvent,
     formattedTime: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDelete: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         onClick = onClick
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = plan.summary,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = "Starts: $formattedTime",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = String.format(Locale.getDefault(), "Distance: %.1f km", plan.distanceKm),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = plan.summary,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Starts: $formattedTime",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = String.format(Locale.getDefault(), "Distance: %.1f km", plan.distanceKm),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.Delete,
+                    contentDescription = "Delete plan",
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }

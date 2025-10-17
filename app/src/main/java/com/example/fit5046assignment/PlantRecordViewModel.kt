@@ -41,4 +41,11 @@ class PlantRecordViewModel(application: Application) : AndroidViewModel(applicat
             repository.insertRecord(uid, treeName, points)
         }
     }
+
+    fun deleteRecord(recordId: Long) {
+        val uid = currentUserId ?: return
+        viewModelScope.launch {
+            repository.deleteRecord(uid, recordId)
+        }
+    }
 }
