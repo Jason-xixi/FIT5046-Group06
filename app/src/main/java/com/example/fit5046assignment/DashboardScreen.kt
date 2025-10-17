@@ -47,12 +47,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fit5046assignment.components.ScreenHeader
+import com.example.fit5046assignment.data.User
 import kotlin.math.min
 
 @Composable
-fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
+fun DashboardScreen(
+    currentUser: User?,
+    viewModel: DashboardViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+) {
     val metrics by viewModel.metrics.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val ecoPoints by viewModel.ecoPoints.collectAsState()
@@ -67,6 +70,10 @@ fun DashboardScreen(viewModel: DashboardViewModel = viewModel()) {
 
     var showHighHeartAlert by remember { mutableStateOf(false) }
     var alertDismissed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentUser?.uid) {
+        viewModel.onUserChanged(currentUser)
+    }
 
     LaunchedEffect(heartRate) {
         if (heartRate > 120 && !alertDismissed) {

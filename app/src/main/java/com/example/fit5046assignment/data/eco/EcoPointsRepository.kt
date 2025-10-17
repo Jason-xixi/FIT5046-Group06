@@ -7,36 +7,35 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class EcoPointsRepository(
-    context: Context,
-    private val seedValue: Int = 990
+    context: Context
 ) {
 
     private val dao = EcoPointsDatabase.getInstance(context).ecoPointsDao()
 
-    fun ecoPointsFlow(): Flow<Int> =
-        dao.observeBalance()
-            .map { balance -> balance?.points ?: seedValue }
+    fun ecoPointsFlow(userId: String): Flow<Int> =
+        dao.observeBalance(userId)
+            .map { balance -> balance?.points ?: 0 }
 
-    suspend fun ensureSeed() = withContext(Dispatchers.IO) {
-        val balance = dao.getBalanceNow()
+    suspend fun ensureSeed(userId: String) = withContext(Dispatchers.IO) {
+        val balance = dao.getBalanceNow(userId)
         if (balance == null) {
-            dao.insert(EcoPointsBalance(points = seedValue))
+            dao.insert(EcoPointsBalance(userId = userId, points = 0))
         }
     }
 
-    suspend fun adjustEcoPoints(delta: Int) = withContext(Dispatchers.IO) {
+    suspend fun adjustEcoPoints(userId: String, delta: Int) = withContext(Dispatchers.IO) {
         if (delta == 0) return@withContext
-        val rows = dao.incrementPoints(delta)
+        val rows = dao.incrementPoints(userId, delta)
         if (rows == 0) {
-            val current = dao.getBalanceNow()?.points ?: seedValue
-            dao.insert(EcoPointsBalance(points = current + delta))
+            val current = dao.getBalanceNow(userId)?.points ?: 0
+            dao.insert(EcoPointsBalance(userId = userId, points = current + delta))
         }
     }
 
-    suspend fun setEcoPoints(points: Int) = withContext(Dispatchers.IO) {
-        val rows = dao.setPoints(points)
+    suspend fun setEcoPoints(userId: String, points: Int) = withContext(Dispatchers.IO) {
+        val rows = dao.setPoints(userId, points)
         if (rows == 0) {
-            dao.insert(EcoPointsBalance(points = points))
+            dao.insert(EcoPointsBalance(userId = userId, points = points))
         }
     }
 }

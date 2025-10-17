@@ -4,15 +4,18 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.example.fit5046assignment.data.plan.PlanDao
+import com.example.fit5046assignment.data.plan.PlanEntity
 
 @Database(
-    entities = [EcoPointsBalance::class],
-    version = 1,
+    entities = [EcoPointsBalance::class, PlanEntity::class],
+    version = 2,
     exportSchema = false
 )
 abstract class EcoPointsDatabase : RoomDatabase() {
 
     abstract fun ecoPointsDao(): EcoPointsDao
+    abstract fun planDao(): PlanDao
 
     companion object {
         @Volatile
@@ -23,8 +26,11 @@ abstract class EcoPointsDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     EcoPointsDatabase::class.java,
-                    "eco_points.db"
-                ).build().also { INSTANCE = it }
+                    "fit5046_app.db"
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

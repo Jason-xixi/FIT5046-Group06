@@ -51,7 +51,6 @@ import com.example.fit5046assignment.calendar.GoogleCalendarRepository
 import com.example.fit5046assignment.components.ScreenHeader
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.android.gms.auth.api.signin.GoogleSignIn
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import java.time.Instant
 import java.time.LocalDate
@@ -65,7 +64,7 @@ private const val DEFAULT_RUN_DURATION_MINUTES = 60L
 
 @Composable
 fun PlanCreateScreen(
-    planViewModel: PlanViewModel = viewModel(),
+    planViewModel: PlanViewModel,
     onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -101,7 +100,7 @@ fun PlanCreateScreen(
     }
 
     LaunchedEffect(repository) {
-        planViewModel.initialize(repository)
+        planViewModel.setCalendarRepository(repository)
     }
 
     LaunchedEffect(uiState.isSuccess) {
@@ -337,7 +336,7 @@ private fun PlanFormSection(
 @Composable
 fun PlanListScreen(
     navController: NavController,
-    planViewModel: PlanViewModel = viewModel()
+    planViewModel: PlanViewModel
 ) {
     val uiState = planViewModel.uiState
     val plans = uiState.plans
@@ -423,7 +422,7 @@ private fun PlanListItem(
 fun PlanDetailScreen(
     planId: String,
     navController: NavController,
-    planViewModel: PlanViewModel = viewModel()
+    planViewModel: PlanViewModel
 ) {
     val plan = planViewModel.getPlan(planId)
     val dateFormatter = remember {

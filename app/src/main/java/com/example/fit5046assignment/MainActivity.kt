@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +122,12 @@ class MainActivity : ComponentActivity() {
 fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
     val navController = rememberNavController()
     val planViewModel: PlanViewModel = viewModel()
+    val dashboardViewModel: DashboardViewModel = viewModel()
+
+    LaunchedEffect(currentUser?.uid) {
+        planViewModel.onUserChanged(currentUser)
+        dashboardViewModel.onUserChanged(currentUser)
+    }
 
     // List of destinations to be shown in the bottom bar
     val bottomBarDestinations = listOf(
@@ -187,7 +194,7 @@ fun MainScreen(trees: List<Tree>, currentUser: User?, onSignOut: () -> Unit) {
             startDestination = Destination.DASHBOARD.route,
             modifier = Modifier.padding(paddingValues)
         ) {
-            composable(Destination.DASHBOARD.route) { DashboardScreen() }
+            composable(Destination.DASHBOARD.route) { DashboardScreen(currentUser = currentUser, viewModel = dashboardViewModel) }
             composable(Destination.PLAN.route) {
                 PlanListScreen(
                     navController = navController,

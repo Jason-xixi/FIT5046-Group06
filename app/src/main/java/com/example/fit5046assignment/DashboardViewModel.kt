@@ -3,6 +3,7 @@ package com.example.fit5046assignment
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.fit5046assignment.data.User
 import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import com.example.fit5046assignment.sensors.LiveMetrics
 import com.example.fit5046assignment.sensors.MetricsAccumulator
@@ -39,10 +40,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var timeline: List<TimelineEntry> = emptyList()
     private var currentIndex = 0
     private var playbackJob: Job? = null
+    private var ecoPointsJob: Job? = null
     private var baselineCaptured = false
     private var treePromptAcknowledged = false
     private var lastEcoDistanceKm = 0.0
     private var ecoPointsAccumulator = 0.0
+    private var currentUserId: String? = null
 
     companion object {
         private const val TREE_THRESHOLD = 1_000
@@ -61,10 +64,28 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             currentIndex = 1.coerceAtMost(timeline.size)
             lastEcoDistanceKm = firstEntry.metrics.distanceKm
         }
+    }
 
-        viewModelScope.launch {
-            ecoPointsRepository.ensureSeed()
-            ecoPointsRepository.ecoPointsFlow().collect { points ->
+    fun onUserChanged(user: User?) {
+        val newUserId = user?.uid
+        if (currentUserId == newUserId) return
+
+        currentUserId = newUserId
+        ecoPointsJob?.cancel()
+        baselineCaptured = false
+        treePromptAcknowledged = false
+        ecoPointsAccumulator = 0.0
+        _showTreePrompt.value = false
+        _ecoPoints.value = 0
+        _ecoPointsBaseline.value = 0
+
+        if (newUserId == null) {
+            return
+        }
+
+        ecoPointsJob = viewModelScope.launch {
+            ecoPointsRepository.ensureSeed(newUserId)
+            ecoPointsRepository.ecoPointsFlow(newUserId).collect { points ->
                 if (!baselineCaptured) {
                     _ecoPointsBaseline.value = points
                     baselineCaptured = true
@@ -137,6 +158,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun handleEcoPointsProgress(metrics: LiveMetrics) {
+        val userId = currentUserId ?: return
         val currentDistance = metrics.distanceKm
         val deltaDistance = currentDistance - lastEcoDistanceKm
         if (deltaDistance <= 0.0) {
@@ -147,7 +169,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         ecoPointsAccumulator += deltaDistance * ECO_POINTS_PER_KM
         val wholePoints = ecoPointsAccumulator.toInt()
         if (wholePoints > 0) {
-            ecoPointsRepository.adjustEcoPoints(wholePoints)
+            ecoPointsRepository.adjustEcoPoints(userId, wholePoints)
             ecoPointsAccumulator -= wholePoints
         }
         lastEcoDistanceKm = currentDistance

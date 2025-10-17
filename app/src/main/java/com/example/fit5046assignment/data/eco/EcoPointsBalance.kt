@@ -5,6 +5,6 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "eco_points_balance")
 data class EcoPointsBalance(
-    @PrimaryKey val id: Int = 0,
+    @PrimaryKey val userId: String,
     val points: Int
 )
