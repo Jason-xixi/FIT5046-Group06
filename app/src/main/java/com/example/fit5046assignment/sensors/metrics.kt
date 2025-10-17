@@ -3,7 +3,8 @@ package com.example.fit5046assignment.sensors
 data class LiveMetrics(
     val steps: Int = 0,
     val distanceKm: Double = 0.0,
-    val heartRate: Int = 0
+    val heartRate: Int = 0,
+    val activeMillis: Long = 0L
 )
 
 data class TimelineEntry(val timestampMs: Long, val metrics: LiveMetrics)
@@ -32,9 +33,11 @@ class MetricsAccumulator(
         return LiveMetrics(
             steps = totalSteps,
             distanceKm = distanceKm,
-            heartRate = latestHeartRate
+            heartRate = latestHeartRate,
+            activeMillis = 0L
         )
     }
 
     fun freshCopy(): MetricsAccumulator = MetricsAccumulator(heightCm)
 }
+

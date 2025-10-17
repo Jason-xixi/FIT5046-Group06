@@ -9,12 +9,14 @@ data class DashboardSnapshotEntity(
     @PrimaryKey val userId: String,
     val steps: Int,
     val distanceKm: Double,
-    val heartRate: Int
+    val heartRate: Int,
+    val activeMillis: Long
 ) {
     fun toLiveMetrics(): LiveMetrics = LiveMetrics(
         steps = steps,
         distanceKm = distanceKm,
-        heartRate = heartRate
+        heartRate = heartRate,
+        activeMillis = activeMillis
     )
 
     companion object {
@@ -22,7 +24,9 @@ data class DashboardSnapshotEntity(
             userId = userId,
             steps = metrics.steps,
             distanceKm = metrics.distanceKm,
-            heartRate = metrics.heartRate
+            heartRate = metrics.heartRate,
+            activeMillis = metrics.activeMillis
         )
     }
 }
+

@@ -49,6 +49,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var baselineSteps = 0
     private var pointsAwardedFromSteps = 0
     private var currentUserId: String? = null
+    private var accumulatedActiveMillis: Long = 0L
+    private var activeSessionStart: Long? = null
 
     companion object {
         private const val TREE_THRESHOLD = 1_000
@@ -87,12 +89,16 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             _metrics.value = LiveMetrics()
             lastEcoSteps = 0
             baselineSteps = 0
+            accumulatedActiveMillis = 0L
+            activeSessionStart = null
             return
         }
 
         viewModelScope.launch {
             snapshotRepository.load(newUserId)?.let { stored ->
                 _metrics.value = stored
+                accumulatedActiveMillis = stored.activeMillis
+                activeSessionStart = null
                 lastEcoSteps = stored.steps
                 baselineSteps = stored.steps
                 pointsAwardedFromSteps = 0
@@ -102,9 +108,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             } ?: run {
                 currentIndex = 0
+                accumulatedActiveMillis = 0L
+                activeSessionStart = null
                 lastEcoSteps = _metrics.value.steps
                 baselineSteps = lastEcoSteps
                 pointsAwardedFromSteps = 0
+                _metrics.value = _metrics.value.copy(activeMillis = accumulatedActiveMillis)
             }
         }
 
@@ -133,6 +142,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         if (_isPlaying.value || timeline.isEmpty()) return
         _isPlaying.value = true
         lastEcoSteps = _metrics.value.steps
+        activeSessionStart = activeSessionStart ?: System.currentTimeMillis()
         playbackJob = viewModelScope.launch {
             var index = currentIndex.coerceAtMost((timeline.size - 1).coerceAtLeast(0))
             var finishedNaturally = false
@@ -153,8 +163,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                         throw c
                     }
 
-                    _metrics.value = entry.metrics
-                    handleEcoPointsProgress(entry.metrics)
+                    val metricsWithActive = entry.metrics.copy(activeMillis = currentActiveMillis())
+                    _metrics.value = metricsWithActive
+                    handleEcoPointsProgress(metricsWithActive)
                     currentIndex = index + 1
                     index = currentIndex
                 }
@@ -163,6 +174,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 // Paused or stopped; keep currentIndex for resume.
             } finally {
                 if (finishedNaturally) {
+                    val totalActive = finalizeActiveSession()
+                    updateMetricsActive(totalActive)
+                    currentUserId?.let { userId ->
+                        val metrics = _metrics.value
+                        viewModelScope.launch {
+                            snapshotRepository.save(userId, metrics)
+                        }
+                    }
                     currentIndex = 0
                     _isPlaying.value = false
                     timeline.firstOrNull()?.metrics?.let {
@@ -178,11 +197,37 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         _isPlaying.value = false
         playbackJob?.cancel()
         playbackJob = null
+
+        val totalActive = finalizeActiveSession()
+        updateMetricsActive(totalActive)
+
+        currentUserId?.let { userId ->
+            val metrics = _metrics.value
+            viewModelScope.launch {
+                snapshotRepository.save(userId, metrics)
+            }
+        }
     }
 
     fun dismissTreePrompt() {
         treePromptAcknowledged = true
         _showTreePrompt.value = false
+    }
+
+    private fun currentActiveMillis(): Long {
+        val session = activeSessionStart?.let { System.currentTimeMillis() - it } ?: 0L
+        return accumulatedActiveMillis + session
+    }
+
+    private fun finalizeActiveSession(): Long {
+        val start = activeSessionStart ?: return accumulatedActiveMillis
+        accumulatedActiveMillis += System.currentTimeMillis() - start
+        activeSessionStart = null
+        return accumulatedActiveMillis
+    }
+
+    private fun updateMetricsActive(activeMillis: Long) {
+        _metrics.value = _metrics.value.copy(activeMillis = activeMillis)
     }
 
     private suspend fun handleEcoPointsProgress(metrics: LiveMetrics) {
@@ -198,3 +243,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         snapshotRepository.save(userId, metrics)
     }
 }
+
+
+
+
+
+
+
+

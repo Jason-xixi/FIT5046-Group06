@@ -13,7 +13,7 @@ import com.example.fit5046assignment.data.plant.PlantedTreeEntity
 
 @Database(
     entities = [EcoPointsBalance::class, PlanEntity::class, DashboardSnapshotEntity::class, PlantedTreeEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class EcoPointsDatabase : RoomDatabase() {
@@ -41,3 +41,4 @@ abstract class EcoPointsDatabase : RoomDatabase() {
         }
     }
 }
+

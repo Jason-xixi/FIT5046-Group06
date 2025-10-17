@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fit5046assignment.components.ScreenHeader
+import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.dashboard.DashboardSnapshotRepository
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.BarData
@@ -40,12 +43,34 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import com.example.fit5046assignment.sensors.LiveMetrics
 
 @Composable
-fun HistoryScreen() {
+fun HistoryScreen(currentUser: User? = null) {
     val context = LocalContext.current
-    val entries = remember { loadHistoryRecords(context) }
-    var selectedIndex by remember(entries) { mutableStateOf((entries.size - 1).coerceAtLeast(0)) }
+    val baseEntries = remember { loadHistoryRecords(context) }
+    val snapshotRepository = remember(context) { DashboardSnapshotRepository(context) }
+    var liveMetrics by remember { mutableStateOf<LiveMetrics?>(null) }
+
+    LaunchedEffect(currentUser?.uid) {
+        liveMetrics = null
+        val userId = currentUser?.uid ?: return@LaunchedEffect
+        snapshotRepository.snapshotFlow(userId).collect { metrics ->
+            liveMetrics = metrics
+        }
+    }
+
+    val entries = remember(baseEntries, liveMetrics) {
+        mergeHistoryWithLiveMetrics(baseEntries, liveMetrics)
+    }
+    var selectedIndex by remember { mutableStateOf((entries.size - 1).coerceAtLeast(0)) }
+
+    LaunchedEffect(entries) {
+        if (selectedIndex >= entries.size) {
+            selectedIndex = (entries.size - 1).coerceAtLeast(0)
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -110,7 +135,6 @@ private data class HistoryEntry(
     val distanceKm: Double,
     val caloriesBurned: Double,
     val activeMinutes: Int,
-    val sleepHours: Double,
     val timestampMs: Long
 )
 
@@ -226,12 +250,6 @@ private fun HistoryEntry.metricBars(): List<MetricBar> {
             rawValue = activeMinutes.toDouble(),
             scale = 10.0,
             display = String.format(Locale.getDefault(), "%d min", activeMinutes)
-        ),
-        MetricRaw(
-            label = "Sleep",
-            rawValue = sleepHours,
-            scale = 1.0,
-            display = String.format(Locale.getDefault(), "%.1f h", sleepHours)
         )
     )
 
@@ -277,10 +295,6 @@ private fun HistoryCard(entry: HistoryEntry) {
             StatRow(
                 label = "Active minutes",
                 value = "${entry.activeMinutes} min"
-            )
-            StatRow(
-                label = "Sleep",
-                value = String.format(Locale.getDefault(), "%.1f h", entry.sleepHours)
             )
         }
     }
@@ -332,17 +346,32 @@ private fun loadHistoryRecords(
     }.getOrElse { emptyList() }
 }
 
+private fun mergeHistoryWithLiveMetrics(
+    baseEntries: List<HistoryEntry>,
+    metrics: LiveMetrics?
+): List<HistoryEntry> {
+    if (baseEntries.isEmpty() || metrics == null) return baseEntries
+    val anchor = baseEntries.last()
+    val activeMinutes = TimeUnit.MILLISECONDS.toMinutes(metrics.activeMillis).toInt()
+    val updatedEntry = anchor.copy(
+        steps = metrics.steps,
+        distanceKm = metrics.distanceKm,
+        caloriesBurned = calculateCalories(metrics.steps, metrics.distanceKm),
+        activeMinutes = activeMinutes
+    )
+    return baseEntries.dropLast(1) + updatedEntry
+}
+
 private fun parseHistoryLine(line: String): HistoryEntry? {
     if (line.isBlank()) return null
     val columns = line.split(',', ';', '\t')
-    if (columns.size < 6) return null
+    if (columns.size < 5) return null
 
     val date = inputDateFormat.parse(columns[0].trim()) ?: return null
     val steps = columns[1].trim().toIntOrNull() ?: return null
     val distanceKm = columns[2].trim().toDoubleOrNull() ?: return null
     val calories = columns[3].trim().toDoubleOrNull() ?: return null
     val activeMinutes = columns[4].trim().toIntOrNull() ?: return null
-    val sleepHours = columns[5].trim().toDoubleOrNull() ?: return null
 
     return HistoryEntry(
         label = fullLabelFormat.format(date),
@@ -351,7 +380,10 @@ private fun parseHistoryLine(line: String): HistoryEntry? {
         distanceKm = distanceKm,
         caloriesBurned = calories,
         activeMinutes = activeMinutes,
-        sleepHours = sleepHours,
         timestampMs = date.time
     )
 }
+
+
+
+

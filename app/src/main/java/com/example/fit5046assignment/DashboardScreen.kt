@@ -17,9 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.example.fit5046assignment.components.ScreenHeader
 import com.example.fit5046assignment.data.User
 import kotlin.math.min
+import java.util.concurrent.TimeUnit
 
 @Composable
 fun DashboardScreen(
@@ -66,6 +69,9 @@ fun DashboardScreen(
     val goal = 10_000f
     val distanceKm = metrics.distanceKm
     val heartRate = metrics.heartRate
+    val caloriesBurned = calculateCalories(steps, distanceKm)
+    val activeMinutes = TimeUnit.MILLISECONDS.toMinutes(metrics.activeMillis).toInt()
+    val activeDisplay = formatActiveMinutes(activeMinutes)
     val ecoDeltaToday = (ecoPoints - ecoBaseline).coerceAtLeast(0)
 
     var showHighHeartAlert by remember { mutableStateOf(false) }
@@ -214,6 +220,23 @@ fun DashboardScreen(
                             icon = { Icon(Icons.Filled.Place, contentDescription = "Distance") },
                             title = "Distance",
                             value = String.format("%.2f km", distanceKm),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        StatCard(
+                            icon = { Icon(Icons.Filled.Whatshot, contentDescription = "Calories") },
+                            title = "Calories",
+                            value = String.format("%.0f kcal", caloriesBurned),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCard(
+                            icon = { Icon(Icons.Filled.AccessTime, contentDescription = "Active minutes") },
+                            title = "Active time",
+                            value = activeDisplay,
                             modifier = Modifier.weight(1f)
                         )
                     }

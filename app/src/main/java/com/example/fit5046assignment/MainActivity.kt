@@ -34,7 +34,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.fit5046assignment.data.User
-import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 
 class MainActivity : ComponentActivity() {
@@ -232,7 +231,7 @@ fun MainScreen(
                     )
                 }
             }
-            composable(Destination.HISTORY.route) { HistoryScreen() }
+            composable(Destination.HISTORY.route) { HistoryScreen(currentUser = currentUser) }
             composable(Destination.TREE.route) {
                 TreeStoreScreen(
                     trees = trees,
