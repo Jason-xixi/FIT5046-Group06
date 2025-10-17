@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.example.fit5046assignment
 
 import androidx.compose.foundation.Image
@@ -36,12 +38,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,12 +65,14 @@ import kotlinx.coroutines.launch
 fun TreeStoreScreen(
     trees: List<Tree>,
     currentUser: User?,
-    recordVM: PlantRecordViewModel
+    recordVM: PlantRecordViewModel,
+    onBack: (() -> Unit)? = null
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
     var ecoPoints by remember { mutableStateOf(currentUser?.ecoPoints ?:0) }
     var showSuccessMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     val displayedTress = remember(searchQuery, favorites, trees) {
         val trimmedQuery = searchQuery.trim()
@@ -88,26 +94,31 @@ fun TreeStoreScreen(
             .fillMaxSize()
             .background(Color(0xFFF9FAFB))
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            shadowElevation = 1.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
+        CenterAlignedTopAppBar(
+            title = {
                 Text(
                     text = "Tree Store",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF111827)
                 )
-            }
-        }
+            },
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                containerColor = Color.White,
+                titleContentColor = Color(0xFF111827),
+                navigationIconContentColor = Color(0xFF111827)
+            )
+        )
 
         // Search Bar
         SearchBar(searchQuery) { searchQuery = it }
@@ -141,7 +152,7 @@ fun TreeStoreScreen(
                         } else {
                             showSuccessMessage = "Insufficient Points"
                         }
-                        kotlinx.coroutines.GlobalScope.launch {
+                        scope.launch {
                             delay(3000)
                             showSuccessMessage = null
                         }

@@ -224,7 +224,8 @@ fun MainScreen(
                 TreeStoreScreen(
                     trees = trees,
                     currentUser = currentUser,
-                    recordVM = plantRecordViewModel
+                    recordVM = plantRecordViewModel,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(Destination.PROFILE.route) {
