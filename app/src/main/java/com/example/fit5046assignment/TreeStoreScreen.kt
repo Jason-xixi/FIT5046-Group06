@@ -42,22 +42,24 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.data.eco.EcoPointsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -70,9 +72,10 @@ fun TreeStoreScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
-    var ecoPoints by remember { mutableStateOf(currentUser?.ecoPoints ?:0) }
+    var ecoPoints by remember { mutableStateOf(0) }
     var showSuccessMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val displayedTress = remember(searchQuery, favorites, trees) {
         val trimmedQuery = searchQuery.trim()
@@ -86,6 +89,17 @@ fun TreeStoreScreen(
 
         filteredTrees.sortedByDescending { tree ->
             tree.name in favorites
+        }
+    }
+
+    LaunchedEffect(currentUser?.uid) {
+        if (currentUser == null) {
+            ecoPoints = 0
+        } else {
+            val repository = EcoPointsRepository(context)
+            repository.ecoPointsFlow(currentUser.uid).collect { points ->
+                ecoPoints = points
+            }
         }
     }
 
@@ -145,16 +159,22 @@ fun TreeStoreScreen(
                         }
                     },
                     onPlant = { plantedTree ->
-                        if (ecoPoints >= 1000) {
-                            ecoPoints -= 1000
-                            showSuccessMessage = "Successfully planted ${plantedTree.name}!"
-                            recordVM.addRecord(treeName = plantedTree.name, points = 1000)
+                        if (currentUser == null) {
+                            showSuccessMessage = "Please sign in first"
+                        } else if (ecoPoints >= plantedTree.points) {
+                            scope.launch {
+                                EcoPointsRepository(context).adjustEcoPoints(currentUser.uid, -plantedTree.points)
+                                recordVM.addRecord(treeName = plantedTree.name, points = plantedTree.points)
+                                showSuccessMessage = "Successfully planted ${plantedTree.name}!"
+                                delay(3000)
+                                showSuccessMessage = null
+                            }
                         } else {
                             showSuccessMessage = "Insufficient Points"
-                        }
-                        scope.launch {
-                            delay(3000)
-                            showSuccessMessage = null
+                            scope.launch {
+                                delay(3000)
+                                showSuccessMessage = null
+                            }
                         }
                     }
                 )

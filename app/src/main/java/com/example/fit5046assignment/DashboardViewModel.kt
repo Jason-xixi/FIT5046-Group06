@@ -45,13 +45,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var ecoPointsJob: Job? = null
     private var baselineCaptured = false
     private var treePromptAcknowledged = false
-    private var lastEcoDistanceKm = 0.0
-    private var ecoPointsAccumulator = 0.0
+    private var lastEcoSteps = 0
+    private var baselineSteps = 0
+    private var pointsAwardedFromSteps = 0
     private var currentUserId: String? = null
 
     companion object {
         private const val TREE_THRESHOLD = 1_000
-        private const val ECO_POINTS_PER_KM = 120.0
+        private const val STEPS_PER_POINT = 100
     }
 
     init {
@@ -64,7 +65,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         timeline.firstOrNull()?.let { firstEntry ->
             _metrics.value = firstEntry.metrics
             currentIndex = 1.coerceAtMost(timeline.size)
-            lastEcoDistanceKm = firstEntry.metrics.distanceKm
+            lastEcoSteps = firstEntry.metrics.steps
         }
     }
 
@@ -76,35 +77,41 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         ecoPointsJob?.cancel()
         baselineCaptured = false
         treePromptAcknowledged = false
-        ecoPointsAccumulator = 0.0
+
+        pointsAwardedFromSteps = 0
         _showTreePrompt.value = false
         _ecoPoints.value = 0
         _ecoPointsBaseline.value = 0
 
         if (newUserId == null) {
             _metrics.value = LiveMetrics()
-            lastEcoDistanceKm = 0.0
+            lastEcoSteps = 0
+            baselineSteps = 0
             return
         }
 
         viewModelScope.launch {
             snapshotRepository.load(newUserId)?.let { stored ->
                 _metrics.value = stored
-                lastEcoDistanceKm = stored.distanceKm
+                lastEcoSteps = stored.steps
+                baselineSteps = stored.steps
+                pointsAwardedFromSteps = 0
                 currentIndex = timeline.indexOfFirst { it.metrics.steps > stored.steps }
                 if (currentIndex < 0) {
                     currentIndex = timeline.size
                 }
             } ?: run {
                 currentIndex = 0
-                lastEcoDistanceKm = _metrics.value.distanceKm
+                lastEcoSteps = _metrics.value.steps
+                baselineSteps = lastEcoSteps
+                pointsAwardedFromSteps = 0
             }
         }
 
         ecoPointsJob = viewModelScope.launch {
             ecoPointsRepository.ensureSeed(newUserId)
             ecoPointsRepository.ecoPointsFlow(newUserId).collect { points ->
-                if (!baselineCaptured) {
+                if (!baselineCaptured || points < _ecoPointsBaseline.value) {
                     _ecoPointsBaseline.value = points
                     baselineCaptured = true
                 }
@@ -112,6 +119,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 _ecoPoints.value = points
                 if (points < TREE_THRESHOLD) {
                     treePromptAcknowledged = false
+                    if (_showTreePrompt.value) {
+                        _showTreePrompt.value = false
+                    }
                 } else if (!treePromptAcknowledged && previous < TREE_THRESHOLD) {
                     _showTreePrompt.value = true
                 }
@@ -122,7 +132,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun startSimulation() {
         if (_isPlaying.value || timeline.isEmpty()) return
         _isPlaying.value = true
-        lastEcoDistanceKm = _metrics.value.distanceKm
+        lastEcoSteps = _metrics.value.steps
         playbackJob = viewModelScope.launch {
             var index = currentIndex.coerceAtMost((timeline.size - 1).coerceAtLeast(0))
             var finishedNaturally = false
@@ -156,7 +166,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     currentIndex = 0
                     _isPlaying.value = false
                     timeline.firstOrNull()?.metrics?.let {
-                        lastEcoDistanceKm = it.distanceKm
+                        lastEcoSteps = it.steps
                     }
                 }
             }
@@ -177,20 +187,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun handleEcoPointsProgress(metrics: LiveMetrics) {
         val userId = currentUserId ?: return
-        val currentDistance = metrics.distanceKm
-        val deltaDistance = currentDistance - lastEcoDistanceKm
-        if (deltaDistance <= 0.0) {
-            lastEcoDistanceKm = currentDistance
-            ecoPointsAccumulator = 0.0
-            return
+        val effectiveSteps = (metrics.steps - baselineSteps).coerceAtLeast(0)
+        val targetPoints = effectiveSteps / STEPS_PER_POINT
+        val deltaPoints = targetPoints - pointsAwardedFromSteps
+        if (deltaPoints > 0) {
+            ecoPointsRepository.adjustEcoPoints(userId, deltaPoints)
+            pointsAwardedFromSteps += deltaPoints
         }
-        ecoPointsAccumulator += deltaDistance * ECO_POINTS_PER_KM
-        val wholePoints = ecoPointsAccumulator.toInt()
-        if (wholePoints > 0) {
-            ecoPointsRepository.adjustEcoPoints(userId, wholePoints)
-            ecoPointsAccumulator -= wholePoints
-        }
-        lastEcoDistanceKm = currentDistance
+        lastEcoSteps = metrics.steps
         snapshotRepository.save(userId, metrics)
     }
 }
