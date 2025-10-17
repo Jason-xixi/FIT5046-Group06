@@ -58,7 +58,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
+fun TreeStoreScreen(
+    trees: List<Tree>,
+    currentUser: User?,
+    recordVM: PlantRecordViewModel
+) {
     var searchQuery by remember { mutableStateOf("") }
     var favorites by remember { mutableStateOf(setOf<String>()) }
     var ecoPoints by remember { mutableStateOf(currentUser?.ecoPoints ?:0) }
@@ -133,6 +137,7 @@ fun TreeStoreScreen(trees: List<Tree>, currentUser: User?) {
                         if (ecoPoints >= 1000) {
                             ecoPoints -= 1000
                             showSuccessMessage = "Successfully planted ${plantedTree.name}!"
+                            recordVM.addRecord(treeName = plantedTree.name, points = 1000)
                         } else {
                             showSuccessMessage = "Insufficient Points"
                         }
