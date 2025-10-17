@@ -9,6 +9,7 @@ import java.io.InputStreamReader
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 private data class CsvSample(
     val timestampMs: Long,
@@ -54,8 +55,8 @@ class SensorProvider(
         defaultIntervalMs: Long,
         accumulator: MetricsAccumulator
     ): List<TimelineEntry> {
-        val heartSamples = loadSamples(context, heartFile, defaultIntervalMs)
-        val stepSamples = normalizeSteps(loadSamples(context, stepsFile, defaultIntervalMs))
+        val heartSamples = loadHeartSamples(context, heartFile, defaultIntervalMs)
+        val stepSamples = loadStepSamples(context, stepsFile, defaultIntervalMs)
         if (heartSamples.isEmpty() && stepSamples.isEmpty()) return emptyList()
 
         val workingAccumulator = accumulator.freshCopy()
@@ -87,7 +88,27 @@ class SensorProvider(
         return timeline
     }
 
-    private fun loadSamples(
+    private fun loadHeartSamples(
+        context: Context,
+        fileName: String,
+        defaultIntervalMs: Long
+    ): List<CsvSample> {
+        val raw = loadRawSamples(context, fileName, defaultIntervalMs)
+        return shapeHeartRate(raw)
+    }
+
+    private fun loadStepSamples(
+        context: Context,
+        fileName: String,
+        defaultIntervalMs: Long
+    ): List<CsvSample> {
+        val raw = loadRawSamples(context, fileName, defaultIntervalMs)
+        if (raw.isEmpty()) return emptyList()
+        val timestamps = raw.map { it.timestampMs }
+        return shapeStepSamples(timestamps, defaultIntervalMs)
+    }
+
+    private fun loadRawSamples(
         context: Context,
         fileName: String,
         defaultIntervalMs: Long
@@ -137,24 +158,71 @@ class SensorProvider(
         }.getOrElse { 0L }
     }
 
-    private fun normalizeSteps(samples: List<CsvSample>): List<CsvSample> {
-        if (samples.size < 2) return samples
-        val monotonicCount = samples.zipWithNext().count { (current, next) ->
-            next.value >= current.value
-        }
-        val likelyCumulative = monotonicCount >= samples.size - 1
-        if (!likelyCumulative) return samples
-
-        val result = mutableListOf<CsvSample>()
-        var previous = samples.first().value
-        result += samples.first()
-        samples.drop(1).forEach { sample ->
-            val delta = (sample.value - previous).coerceAtLeast(0)
-            previous = sample.value
-            if (delta > 0) {
-                result += sample.copy(value = delta)
+    private fun shapeHeartRate(samples: List<CsvSample>): List<CsvSample> {
+        if (samples.isEmpty()) return samples
+        val low = 90
+        val high = 130
+        val rampSteps = 30
+        val holdHigh = 15
+        val holdLow = 20
+        val cycleLength = rampSteps + holdHigh + rampSteps + holdLow
+        val rampUpIncrement = (high - low).toDouble() / rampSteps
+        val rampDownIncrement = (high - low).toDouble() / rampSteps
+        val random = kotlin.random.Random(42)
+        return samples.mapIndexed { index, sample ->
+            val position = index % cycleLength
+            val bpm = when {
+                position < rampSteps -> (low + rampUpIncrement * position).roundToInt()
+                position < rampSteps + holdHigh -> high
+                position < rampSteps + holdHigh + rampSteps -> {
+                    val downIndex = position - (rampSteps + holdHigh)
+                    (high - rampDownIncrement * downIndex).roundToInt()
+                }
+                else -> low
             }
+            val jitter = random.nextInt(-2, 3)
+            sample.copy(value = (bpm + jitter).coerceIn(60, 180))
         }
+    }
+
+    private fun shapeStepSamples(
+        timestamps: List<Long>,
+        defaultIntervalMs: Long,
+        maxSteps: Int = 10_000
+    ): List<CsvSample> {
+        if (timestamps.isEmpty()) return emptyList()
+        val random = kotlin.random.Random(1337)
+        var accumulated = 0
+        var reachedMax = false
+        val result = mutableListOf<CsvSample>()
+        var currentRate = random.nextInt(2, 5)
+        var rateDuration = random.nextInt(20, 40)
+        val baseSeconds = defaultIntervalMs.coerceAtLeast(1L) / 1000.0
+
+        for (index in timestamps.indices) {
+            val currentTs = timestamps[index]
+            if (!reachedMax) {
+                if (rateDuration <= 0) {
+                    currentRate = random.nextInt(2, 5)
+                    rateDuration = random.nextInt(20, 40)
+                }
+                rateDuration--
+            }
+
+            var steps = if (reachedMax) 0 else (baseSeconds * currentRate)
+                .roundToInt()
+                .coerceAtLeast(0)
+
+            val remaining = (maxSteps - accumulated).coerceAtLeast(0)
+            if (steps > remaining) steps = remaining
+            accumulated += steps
+            if (accumulated >= maxSteps) {
+                reachedMax = true
+            }
+
+            result += CsvSample(currentTs, steps)
+        }
+
         return result
     }
 }

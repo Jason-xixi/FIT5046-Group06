@@ -22,7 +22,8 @@ class MetricsAccumulator(
     }
 
     fun onSteps(sample: StepSample) {
-        totalSteps += sample.steps
+        val maxSteps = 10_000
+        totalSteps = (totalSteps + sample.steps).coerceIn(0, maxSteps)
     }
 
     fun snapshot(): LiveMetrics {

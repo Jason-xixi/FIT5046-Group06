@@ -91,6 +91,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             snapshotRepository.load(newUserId)?.let { stored ->
                 _metrics.value = stored
                 lastEcoDistanceKm = stored.distanceKm
+                currentIndex = timeline.indexOfFirst { it.metrics.steps > stored.steps }
+                if (currentIndex < 0) {
+                    currentIndex = timeline.size
+                }
+            } ?: run {
+                currentIndex = 0
+                lastEcoDistanceKm = _metrics.value.distanceKm
             }
         }
 
