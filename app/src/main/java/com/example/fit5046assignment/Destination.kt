@@ -24,6 +24,7 @@ enum class Destination(
     PLAN_CREATE("plan/create"),
     PLAN_DETAILS("plan/details/{planId}"),
     TREE("tree"),
+    MY_TREES("profile/myTrees"),
     PROFILE("profile", "Profile", Icons.Default.AccountCircle),
     PROFILE_DETAILS("profile/details")
 }

@@ -247,6 +247,9 @@ fun MainScreen(
                     },
                     onOpenTreeStore = {
                         navController.navigate(Destination.TREE.route)
+                    },
+                    onOpenMyTrees = {
+                        navController.navigate(Destination.MY_TREES.route)
                     }
                 )
             }
@@ -258,6 +261,12 @@ fun MainScreen(
                         onUserUpdated(updatedUser)
                         navController.popBackStack()
                     }
+                )
+            }
+            composable(Destination.MY_TREES.route) {
+                MyTreesScreen(
+                    records = plantRecordViewModel.records,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

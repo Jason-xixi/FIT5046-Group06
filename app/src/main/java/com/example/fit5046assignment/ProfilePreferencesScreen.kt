@@ -52,7 +52,8 @@ fun ProfilePreferencesScreen(
     user: User?,
     onSignOut: () -> Unit,
     onViewProfile: () -> Unit,
-    onOpenTreeStore: () -> Unit
+    onOpenTreeStore: () -> Unit,
+    onOpenMyTrees: () -> Unit
 ) {
     var reminderTime by rememberSaveable { mutableStateOf(ReminderPreferences.DEFAULT_TIME) }
     var notificationsEnabled by rememberSaveable { mutableStateOf(false) }
@@ -315,6 +316,15 @@ fun ProfilePreferencesScreen(
                     iconBackground = Color(0xFFD1FAE5),
                     title = "Tree Store",
                     onClick = onOpenTreeStore
+                )
+            }
+            item {
+                MenuItemCard(
+                    icon = Icons.Default.Favorite,
+                    iconColor = Color(0xFF2563EB),
+                    iconBackground = Color(0xFFDBEAFE),
+                    title = "My Trees",
+                    onClick = onOpenMyTrees
                 )
             }
 
