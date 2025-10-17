@@ -42,6 +42,10 @@ import com.github.mikephil.charting.utils.ColorTemplate
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import com.example.fit5046assignment.sensors.LiveMetrics
@@ -61,10 +65,13 @@ fun HistoryScreen(currentUser: User? = null) {
         }
     }
 
-    val entries = remember(baseEntries, liveMetrics) {
-        mergeHistoryWithLiveMetrics(baseEntries, liveMetrics)
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val entries = remember(baseEntries, liveMetrics, today) {
+        val windowEntries = ensureFiveDayWindow(baseEntries, today, zone)
+        mergeHistoryWithLiveMetrics(windowEntries, liveMetrics)
     }
-    var selectedIndex by remember { mutableStateOf((entries.size - 1).coerceAtLeast(0)) }
+    var selectedIndex by remember(entries) { mutableStateOf((entries.size - 1).coerceAtLeast(0)) }
 
     LaunchedEffect(entries) {
         if (selectedIndex >= entries.size) {
@@ -335,15 +342,43 @@ private fun loadHistoryRecords(
                 val parsed = lines
                     .drop(1)
                     .mapNotNull { parseHistoryLine(it) }
+                    .sortedBy { it.timestampMs }
                     .toList()
 
                 parsed
-                    .sortedByDescending { it.timestampMs }
-                    .take(5)
-                    .sortedBy { it.timestampMs }
             }
         }
     }.getOrElse { emptyList() }
+}
+
+private fun ensureFiveDayWindow(
+    entries: List<HistoryEntry>,
+    today: LocalDate,
+    zone: ZoneId
+): List<HistoryEntry> {
+    val entryMap = entries.associateBy {
+        Instant.ofEpochMilli(it.timestampMs).atZone(zone).toLocalDate()
+    }
+
+    return (4 downTo 0).map { daysBack ->
+        val date = today.minusDays(daysBack.toLong())
+        val instant = date.atStartOfDay(zone).toInstant()
+        val dateForFormat = Date.from(instant)
+        val normalizedBase = entryMap[date]?.copy(
+            label = fullLabelFormat.format(dateForFormat),
+            shortLabel = shortLabelFormat.format(dateForFormat),
+            timestampMs = instant.toEpochMilli()
+        ) ?: HistoryEntry(
+            label = fullLabelFormat.format(dateForFormat),
+            shortLabel = shortLabelFormat.format(dateForFormat),
+            steps = 0,
+            distanceKm = 0.0,
+            caloriesBurned = 0.0,
+            activeMinutes = 0,
+            timestampMs = instant.toEpochMilli()
+        )
+        normalizedBase
+    }
 }
 
 private fun mergeHistoryWithLiveMetrics(
