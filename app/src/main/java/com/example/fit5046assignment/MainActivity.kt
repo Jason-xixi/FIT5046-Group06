@@ -30,8 +30,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 import com.example.fit5046assignment.data.User
+import com.example.fit5046assignment.ui.theme.Fit5046assignmentTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,14 +109,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // sample data
-    private fun getSampleTrees(): List<Tree> {
-        return listOf(
-            Tree("Gum Tree", "Location A", "Description", 1000, R.drawable.gum_tree),
-            Tree("Maple Tree", "Location B", "Description", 1000, R.drawable.maple_tree),
-            Tree("Callery Pear", "Location C", "Description", 1000, R.drawable.callery_pear)
-        )
-    }
+    private fun getSampleTrees(): List<Tree> = listOf(
+        Tree("Gum Tree", "BULLEEN", "Evergreen, Native, Tall", 1000, R.drawable.gum_tree),
+        Tree("Maple Tree", "DONCASTER", "Deciduous, Ornamental, Autumn", 1000, R.drawable.maple_tree),
+        Tree("Callery Pear", "TEMPLESTOWE", "Deciduous, Flower, White", 1000, R.drawable.callery_pear),
+        Tree("Golden Wattle", "DONCASTER EAST", "Flower, Golden, Fragrant", 1000, R.drawable.golden_wattle),
+        Tree("Jacaranda", "TEMPLESTOWE", "Flower, Purple, Ornamental", 1000, R.drawable.jacaranda)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,8 +128,8 @@ fun MainScreen(
 ) {
     val navController = rememberNavController()
     val planViewModel: PlanViewModel = viewModel()
+    val plantRecordViewModel: PlantRecordViewModel = viewModel()
 
-    // List of destinations to be shown in the bottom bar
     val bottomBarDestinations = listOf(
         Destination.DASHBOARD,
         Destination.PLAN,
@@ -149,8 +148,8 @@ fun MainScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xFF4CAF50),
-                    titleContentColor = Color.White,      // Title text
-                    navigationIconContentColor = Color.White, // Menu icon
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
                 )
             )
         },
@@ -162,8 +161,6 @@ fun MainScreen(
                 val currentDestination = navBackStackEntry?.destination
 
                 bottomBarDestinations.forEach { destination ->
-                    // Since we are iterating through a list that we know has non-null icons and labels,
-                    // we can use the non-null assertion operator (!!) for simplicity and clarity.
                     val destinationPrefix = destination.route.substringBefore("/")
                     val currentRoute = currentDestination?.route.orEmpty()
                     val isSelected = currentRoute == destination.route ||
@@ -177,7 +174,6 @@ fun MainScreen(
                         selected = isSelected,
                         onClick = {
                             navController.navigate(destination.route) {
-
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -227,7 +223,8 @@ fun MainScreen(
             composable(Destination.TREE.route) {
                 TreeStoreScreen(
                     trees = trees,
-                    onBack = { navController.popBackStack() }
+                    currentUser = currentUser,
+                    recordVM = plantRecordViewModel
                 )
             }
             composable(Destination.PROFILE.route) {
